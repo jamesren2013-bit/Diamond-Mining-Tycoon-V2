@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Idle Diamond Tycoon</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: 'Inter', system-ui, -apple-system, sans-serif; color: #f8fafc; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+
+  /* Single-Row Stretched Top HUD */
+  #hud {
+    position: fixed; top: 10px; left: 14px; width: calc(100vw - 102px); height: 38px;
+    display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 6px;
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 999px;
+    padding: 4px 8px; z-index: 20; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .pill {
+    flex: 1 1 auto; height: 28px; display: flex; align-items: center; justify-content: center; gap: 5px;
+    background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 999px; padding: 0 9px; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+    color: #f1f5f9; transition: transform 0.14s ease, filter 0.15s ease;
+  }
+  .pill.btn { cursor: pointer; }
+  .pill.btn:hover { transform: translateY(-1px); filter: brightness(1.12); }
+  .pill.blue { background: linear-gradient(180deg, #2563eb, #1d4ed8); border-color: rgba(96,165,250,0.5); }
+  .pill.green { background: linear-gradient(180deg, #16a34a, #15803d); border-color: rgba(74,222,128,0.5); }
+  .pill.amber { background: linear-gradient(180deg, #d97706, #b45309); border-color: rgba(251,191,36,0.5); }
+  .pill.slate { background: linear-gradient(180deg, #334155, #1e293b); border-color: rgba(148,163,184,0.4); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px #facc15; }
+
+  /* Smooth Modal Fade & Scale Transitions */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.24s ease;
+  }
+  .modal-bg.open {
+    opacity: 1; visibility: visible; pointer-events: auto;
+  }
+  .modal {
+    width: min(760px, 96vw); max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(180deg, #0f172a, #0b1120);
+    border: 1.5px solid rgba(148, 163, 184, 0.28); border-radius: 18px;
+    padding: 18px 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.78);
+    display: flex; flex-direction: column; gap: 12px;
+    transform: translateY(10px) scale(0.96);
+    transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .modal-bg.open .modal {
+    transform: translateY(0) scale(1);
+  }
+
+  .m-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(148,163,184,0.18); padding-bottom: 10px; }
+  .m-title { font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+  .xbtn {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(148,163,184,0.3);
+    background: #1e293b; color: #f8fafc; font-weight: 900; cursor: pointer; transition: background 0.15s;
+  }
+  .xbtn:hover { background: #dc2626; border-color: #f87171; }
+  .box { background: #141d2e; border: 1px solid rgba(148,163,184,0.2); border-radius: 13px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .row-sp { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 700; gap: 10px; }
+
+  /* 4Cs & Lab Science Tabs */
+  .lab-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tbtn {
+    padding: 9px 8px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.26);
+    background: #182234; color: #cbd5e1; font-size: 12px; font-weight: 800; cursor: pointer;
+    transition: all 0.16s ease; text-align: center;
+  }
+  .tbtn:hover { border-color: #38bdf8; }
+  .tbtn.active { background: #3b82f6; border-color: #93c5fd; color: #fff; box-shadow: 0 4px 14px rgba(59,130,246,0.35); }
+  .tbtn.cert { border-color: rgba(74,222,128,0.55); color: #86efac; }
+  .tbtn.active.cert { background: #16a34a; border-color: #4ade80; color: #fff; }
+
+  .abtn {
+    width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 800; color: #fff;
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.22); transition: transform 0.12s, filter 0.15s;
+  }
+  .abtn:hover:not(:disabled) { filter: brightness(1.08); }
+  .abtn:active:not(:disabled) { transform: scale(0.985); }
+  .abtn.good { background: linear-gradient(180deg, #22c55e, #16a34a); }
+  .abtn.bad { background: linear-gradient(180deg, #dc2626, #991b1b); }
+  .abtn.blue { background: linear-gradient(180deg, #3b82f6, #1d4ed8); }
+  .abtn.amber { background: linear-gradient(180deg, #f59e0b, #d97706); }
+  .abtn:disabled { background: #334155; border-color: #475569; color: #94a3b8; cursor: not-allowed; }
+
+  /* Spot Market Exact Cards */
+  .offer { background: #141d2e; border: 1.5px solid rgba(148,163,184,0.25); border-radius: 14px; padding: 13px 15px; display: flex; flex-direction: column; gap: 7px; }
+  .offer.good { background: linear-gradient(180deg, rgba(20,83,45,0.28), rgba(15,23,42,0.94)); border-color: rgba(74,222,128,0.45); }
+  .offer.bad { background: linear-gradient(180deg, rgba(127,29,29,0.28), rgba(15,23,42,0.94)); border-color: rgba(248,113,113,0.45); }
+  .obadge { font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .obadge.good { background: rgba(22,101,52,0.65); border: 1px solid rgba(74,222,128,0.5); color: #4ade80; }
+  .obadge.bad { background: rgba(153,27,27,0.65); border: 1px solid rgba(248,113,113,0.5); color: #f87171; }
+
+  /* American Lab Unlock Progress Bars */
+  .prog-track { width: 100%; height: 7px; border-radius: 999px; background: #0b1120; border: 1px solid rgba(148,163,184,0.16); overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width 0.25s ease; }
+
+  input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+  input[type="number"], input[type="password"] {
+    background: #0f172a; border: 1px solid rgba(148,163,184,0.35); border-radius: 8px;
+    color: #f8fafc; padding: 6px 10px; font-size: 13px; font-weight: 800; width: 125px;
+  }
+</style>
+</head>
+<body>
+
+<!-- SINGLE-ROW STRETCHED TOP HUD -->
+<div id="hud">
+  <div class="pill" id="hudCash">🪙 $120</div>
+  <div class="pill" id="hudCt">💎 100 ct</div>
+  <div class="pill" id="hudSpot">📈 $2.35/ct</div>
+  <div class="pill" id="hudWage">💸 -$3/cy</div>
+  <div class="pill btn amber" onclick="openModal('payrollModal')">👷 Payroll</div>
+  <div class="pill btn blue" onclick="openModal('labModal')"><span id="labBtnTxt">🔬 4Cs Lab</span> <span class="dot" id="labDot"></span></div>
+  <div class="pill btn green" onclick="openModal('tradeModal')">🏛️ Trade <span class="dot"></span></div>
+  <div class="pill btn slate" onclick="openModal('guideModal')">📖 Guide</div>
+</div>
+
+<!-- RAZOR-SHARP RETINA GAME CANVAS -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- PAYROLL & MORALE MODAL -->
+<div class="modal-bg" id="payrollModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div class="m-head">
+      <div class="m-title">👷 Payroll & Workforce Morale</div>
+      <button class="xbtn" onclick="closeModals()">✕</button>
+    </div>
+    <div class="box">
+      <div class="row-sp"><span>Pay Scale Guide (25% – 300%)</span><span style="color:#38bdf8">100% = Balanced Speed & 100% Net Profit</span></div>
+      <p style="font-size:12px;color:#94a3b8;line-height:1.45">Adjust wages per role. Higher wages boost worker movement speed, pickaxe/laser rate, and morale sparks; underpaying slows workers down.</p>
+    </div>
+    <div class="box" id="payrollBody"></div>
+  </div>
+</div>
+
+<!-- REGION-SPECIFIC 4CS GEMOLOGY LAB (AUSTRALIA) & LAB-GROWN SCIENCE LAB (AMERICA) -->
+<div class="modal-bg" id="labModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div class="m-head">
+      <div class="m-title">
+        <span id="labTitle">🔬 4Cs Gemology Lab</span>
+        <span id="labBonusBadge" style="font-size:11.5px;font-weight:900;color:#60a5fa;background:rgba(30,58,138,0.45);border:1px solid rgba(96,165,250,0.4);padding:3px 10px;border-radius:999px">+0% Sale Bonus</span>
+      </div>
+      <button class="xbtn" onclick="closeModals()">✕</button>
+    </div>
+    <div class="lab-tabs" id="labTabs"></div>
+    <canvas id="labCanvas" style="width:100%;height:238px;border-radius:14px;background:#070d1a;border:1px solid rgba(148,163,184,0.25);cursor:grab;touch-action:none"></canvas>
+    <div class="box">
+      <div class="row-sp">
+        <span id="pTitle" style="font-size:13.5px;color:#38bdf8"></span>
+        <span id="pStat" style="font-size:11px;font-weight:900;color:#facc15;letter-spacing:0.3px">DRAG INSTRUMENT ABOVE TO CERTIFY</span>
+      </div>
+      <p id="pDesc" style="font-size:12.5px;color:#e2e8f0;line-height:1.45"></p>
+      <div id="pFactBox" style="font-size:11.5px;color:#94a3b8;background:#0b1220;border:1px solid rgba(56,189,248,0.2);border-radius:8px;padding:7px 10px;line-height:1.4"></div>
+    </div>
+  </div>
+</div>
+
+<!-- DIAMOND EXCHANGE SPOT MARKET MODAL -->
+<div class="modal-bg" id="tradeModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div class="m-head">
+      <div class="m-title">🏛️ Diamond Exchange — Spot Market</div>
+      <button class="xbtn" onclick="closeModals()">✕</button>
+    </div>
+    <div style="border:1px solid rgba(56,189,248,0.25);border-radius:14px;padding:8px;background:#0a1120">
+      <canvas id="sparkCanvas" style="width:100%;height:84px;display:block"></canvas>
+    </div>
+    <div class="box" style="padding:10px 14px">
+      <div class="row-sp">
+        <span id="mktMarginTxt" style="color:#4ade80;font-size:12.5px">Spot: $2.35/ct (Est. Wage Cost: $0.65/ct)</span>
+        <span id="mktNetPnl" style="color:#4ade80;font-size:12.5px">Net P&L: +$0</span>
+      </div>
+      <div style="width:100%;height:7px;border-radius:999px;background:#ef4444;overflow:hidden">
+        <div id="mktMarginBar" style="width:78%;height:100%;background:#22c55e;border-radius:999px"></div>
+      </div>
+    </div>
+    <div class="row-sp" style="padding:0 2px">
+      <span style="font-size:13px;color:#cbd5e1">Active Buyer Contracts (Vault: <b id="mktVaultCt" style="color:#38bdf8">100 ct</b>)</span>
+      <button class="tbtn" id="refreshOffersBtn" onclick="refreshOffers()" style="padding:5px 12px;border-radius:999px;font-size:11.5px">↻ New Offers (15s)</button>
+    </div>
+    <div id="offersList" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
+<!-- WORLD ATLAS MODAL + AMERICAN LAB UNLOCK REQUIREMENTS CARD -->
+<div class="modal-bg" id="atlasModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal" style="width:min(820px,96vw)">
+    <div class="m-head">
+      <div class="m-title">🌐 Global Operations — Cartographic World Atlas</div>
+      <button class="xbtn" onclick="closeModals()">✕</button>
+    </div>
+    <canvas id="atlasCanvas" style="width:100%;height:360px;border-radius:14px;border:1px solid rgba(56,189,248,0.3)"></canvas>
+    <div id="atlasReqCard"></div>
+  </div>
+</div>
+
+<!-- 4-STEP GUIDE MODAL -->
+<div class="modal-bg" id="guideModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div class="m-head">
+      <div class="m-title">📖 Diamond Mining & Lab Synthesis Guide</div>
+      <button class="xbtn" onclick="closeModals()">✕</button>
+    </div>
+    <div class="box">
+      <div style="font-size:13px;font-weight:900;color:#38bdf8">1. Manual Dispatch & Manager Automation</div>
+      <p style="font-size:12px;color:#cbd5e1;line-height:1.45">Click any idle worker or technician (pulsing golden ring) to immediately dispatch them—<b>⛏️ DIG! / ⚛️ SYNTH!</b>, <b>🛗 HOIST!</b>, or <b>🛒 HAUL!</b>—or hire <b>Mgr</b> supervisors for hands-free automation.</p>
+    </div>
+    <div class="box">
+      <div style="font-size:13px;font-weight:900;color:#4ade80">2. 3-Stage Diamond Logistics Pipeline</div>
+      <p style="font-size:12px;color:#cbd5e1;line-height:1.45">Miners/Technicians extract diamonds and return to shaft crates &rarr; Hoist lifts crates to the surface Hopper &rarr; Transporter delivers carats into your Warehouse Vault.</p>
+    </div>
+    <div class="box">
+      <div style="font-size:13px;font-weight:900;color:#facc15">3. 4Cs Gemology Lab & Lab-Grown Science</div>
+      <p style="font-size:12px;color:#cbd5e1;line-height:1.45">In <b>Australia</b>, calibrate the 4Cs (Cut, Color, Clarity, Carat). In <b>America</b>, calibrate 4 Lab-Grown Diamond Science instruments (CVD Plasma, HPHT Anvil, Type IIa Purity, Post-Growth Annealing) for <b>+60% permanent sale value</b>.</p>
+    </div>
+    <div class="box">
+      <div style="font-size:13px;font-weight:900;color:#c084fc">4. Expand from Australia to America</div>
+      <p style="font-size:12px;color:#cbd5e1;line-height:1.45">Open the top-right <b>ATLAS</b> globe once you reach <b>$10,000</b>, <b>1,000 ct</b>, and <b>4/4 4Cs calibrations</b> to unlock your CVD/HPHT Lab-Grown Diamond Foundry in America.</p>
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD-PROTECTED ADMIN MODAL (PASSWORD: 6767) -->
+<div class="modal-bg" id="adminModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal" style="width:min(460px,94vw)">
+    <div class="m-head">
+      <div class="m-title">🔑 Developer Admin Console</div>
+      <button class="xbtn" onclick="closeModals()">✕</button>
+    </div>
+    <div class="box" id="adminLockBox">
+      <div class="row-sp"><span>Enter Admin Passcode</span><span style="color:#94a3b8;font-size:11px">Restricted Access</span></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="password" id="adminPassInput" placeholder="••••" onkeydown="if(event.key==='Enter')unlockAdmin()" />
+        <button class="abtn blue" style="width:auto;padding:8px 16px" onclick="unlockAdmin()">Unlock</button>
+      </div>
+      <div id="adminErr" style="font-size:11.5px;color:#f87171;display:none">Incorrect password.</div>
+    </div>
+    <div class="box" id="adminControlsBox" style="display:none">
+      <div style="font-size:12px;color:#4ade80;font-weight:800">✓ Authenticated — Active World: <span id="adminWorldLbl">Australia</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
+        <div class="row-sp">
+          <span>Cash Balance ($)</span>
+          <input type="number" id="admCashNum" min="1" max="1000000" value="120" oninput="syncAdmin('cash', this.value)" />
+        </div>
+        <input type="range" id="admCashRng" min="1" max="1000000" value="120" oninput="syncAdmin('cash', this.value)" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+        <div class="row-sp">
+          <span>Vault Carats (ct)</span>
+          <input type="number" id="admCtNum" min="1" max="1000000" value="100" oninput="syncAdmin('ct', this.value)" />
+        </div>
+        <input type="range" id="admCtRng" min="1" max="1000000" value="100" oninput="syncAdmin('ct', this.value)" />
+      </div>
+      <button class="abtn good" style="margin-top:8px" onclick="closeModals()">Apply & Resume</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 3. SPOT MARKET & OFFERS
+// ============================================================================
+const BUYER_TIERS = [
+  {
+    buyer: "Crown Sovereign Jeweler",
+    tag: "Collector Reserve",
+    good: true,
+    mult: 1.35,
+    feeRate: 0.06,
+    qtyRatio: 0.45
+  },
+  {
+    buyer: "Distressed Liquidation Desk",
+    tag: "Below-Cost Lowball",
+    good: false,
+    mult: 0.37,
+    feeRate: 0.18,
+    qtyRatio: 0.55
+  },
+  {
+    buyer: "Tokyo Ginza Atelier",
+    tag: "Spot Surge Bid",
+    good: true,
+    mult: 2.00,
+    feeRate: 0.06,
+    qtyRatio: 0.85
+  }
+];
+
+function makeOffer(tierIdx = 0) {
+  const w = cw();
+  const sp = effectiveSpot(w);
+  const avail = Math.max(25, Math.floor(w.vault.ct));
+  const tier = BUYER_TIERS[tierIdx % BUYER_TIERS.length];
+  // Top buyer contract yields exact 2.00x Spot (+100% vs Spot)
+  const price = Number((sp * tier.mult).toFixed(2));
+  const qty = Math.min(avail, Math.max(25, Math.round(avail * tier.qtyRatio)));
+  const pct = Math.round(((price - sp) / sp) * 100);
+  const gross = Math.round(qty * price);
+  const fee = Math.max(1, Math.round(gross * tier.feeRate));
+  return {
+    tierIdx,
+    good: tier.good,
+    buyer: tier.buyer,
+    tag: tier.tag,
+    qty,
+    price,
+    pct,
+    feeRate: tier.feeRate,
+    fee,
+    net: gross - fee
+  };
+}
+
+function refreshOffers() {
+  ST.mkt.offers = [makeOffer(0), makeOffer(1), makeOffer(2)];
+  renderTradeModal();
+}
+
+function acceptOffer(idx) {
+  const o = ST.mkt.offers[idx];
+  const w = cw();
+  if (!o || w.vault.ct < o.qty) return;
+  const payout = o.net !== undefined ? o.net : Math.round(o.qty * o.price);
+  w.vault.ct -= o.qty;
+  w.cash += payout;
+  emitSparks(window.innerWidth * 0.5, 120, o.good ? "#4ade80" : "#f87171", 16);
+  popText(window.innerWidth * 0.5, 110, `+$${payout.toLocaleString()}`, "#4ade80");
+  ST.mkt.offers[idx] = makeOffer(o.tierIdx !== undefined ? o.tierIdx : idx);
+  renderTradeModal();
+}
+
+// ============================================================================
+// 4. SIMULATION UPDATE (MINER WALKS ALL THE WAY TO DIAMOND CHAMBER WALL)
+// ============================================================================
+class Pool {
+  constructor(size, factory) {
+    this.items = Array.from({ length: size }, factory);
+    this.idx = 0;
+  }
+  spawn(initFn) {
+    const item = this.items[this.idx];
+    this.idx = (this.idx + 1) % this.items.length;
+    initFn(item);
+    return item;
+  }
+  each(fn) {
+    for (let i = 0; i < this.items.length; i++) {
+      if (this.items[i].active) fn(this.items[i]);
+    }
+  }
+}
+
+const sparkPool = new Pool(140, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, col: "#facc15", sz: 3 }));
+const textPool = new Pool(48, () => ({ active: false, x: 0, y: 0, vy: -28, life: 0, max: 1.1, txt: "", col: "#4ade80" }));
+
+function emitSparks(x, y, col = "#38bdf8", count = 8) {
+  for (let i = 0; i < count; i++) {
+    sparkPool.spawn(p => {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 28 + Math.random() * 72;
+      p.active = true; p.x = x; p.y = y;
+      p.vx = Math.cos(a) * spd; p.vy = Math.sin(a) * spd - 22;
+      p.life = 0; p.max = 0.45 + Math.random() * 0.35;
+      p.col = col; p.sz = 2 + Math.random() * 2.4;
+    });
+  }
+}
+
+function popText(x, y, txt, col = "#4ade80") {
+  textPool.spawn(t => {
+    t.active = true; t.x = x; t.y = y; t.vy = -26;
+    t.life = 0; t.max = 1.15; t.txt = txt; t.col = col;
+  });
+}
+
+let soilPattern = null, rockPattern = null, labDeckPattern = null, labWallPattern = null;
+function buildPatterns(ctx) {
+  // Australia Sandstone Topsoil
+  const sc = document.createElement("canvas");
+  sc.width = 256; sc.height = 256;
+  const sg = sc.getContext("2d");
+  sg.scale(2, 2);
+  sg.fillStyle = "#5c3419";
+  sg.fillRect(0, 0, 128, 128);
+  const pebbles = [
+    [14,18,5,"#422410"],[42,12,3,"#7c4926"],[78,24,6,"#3d210e"],[112,15,4,"#784623"],
+    [26,52,4,"#784623"],[62,48,7,"#3f220f"],[96,58,4,"#7c4926"],[18,88,6,"#3f220f"],
+    [54,84,3,"#784623"],[86,92,5,"#422410"],[116,86,4,"#7c4926"],[36,114,5,"#3f220f"],
+    [74,116,4,"#784623"],[108,112,3,"#422410"]
+  ];
+  for (const [px, py, pr, pc] of pebbles) {
+    sg.fillStyle = pc;
+    sg.beginPath(); sg.arc(px, py, pr, 0, Math.PI * 2); sg.fill();
+  }
+  soilPattern = ctx.createPattern(sc, "repeat");
+  if (soilPattern && soilPattern.setTransform) soilPattern.setTransform(new DOMMatrix().scale(0.5, 0.5));
+
+  // Australia Deep Basalt Rock
+  const rc = document.createElement("canvas");
+  rc.width = 192; rc.height = 192;
+  const rg = rc.getContext("2d");
+  rg.scale(2, 2);
+  const tile = 48;
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 2; c++) {
+      rg.fillStyle = (r + c) % 2 === 0 ? "#1e293b" : "#172033";
+      rg.fillRect(c * tile, r * tile, tile, tile);
+      rg.strokeStyle = "rgba(15, 23, 42, 0.65)";
+      rg.lineWidth = 1;
+      rg.strokeRect(c * tile + 0.5, r * tile + 0.5, tile - 1, tile - 1);
+      rg.fillStyle = "rgba(148, 163, 184, 0.18)";
+      rg.fillRect(c * tile + tile * 0.5 - 2, r * tile + tile * 0.5 - 2, 4, 4);
+    }
+  }
+  rockPattern = ctx.createPattern(rc, "repeat");
+  if (rockPattern && rockPattern.setTransform) rockPattern.setTransform(new DOMMatrix().scale(0.5, 0.5));
+
+  // America Titanium Clean-Room Sub-Deck
+  const dc = document.createElement("canvas");
+  dc.width = 192; dc.height = 192;
+  const dg = dc.getContext("2d");
+  dg.scale(2, 2);
+  dg.fillStyle = "#16243b";
+  dg.fillRect(0, 0, 96, 96);
+  dg.strokeStyle = "rgba(56, 189, 248, 0.14)";
+  dg.lineWidth = 1;
+  dg.strokeRect(0.5, 0.5, 95, 95);
+  dg.beginPath(); dg.moveTo(0, 48); dg.lineTo(96, 48); dg.moveTo(48, 0); dg.lineTo(48, 96); dg.stroke();
+  dg.fillStyle = "rgba(56, 189, 248, 0.28)";
+  dg.fillRect(46, 46, 4, 4);
+  labDeckPattern = ctx.createPattern(dc, "repeat");
+  if (labDeckPattern && labDeckPattern.setTransform) labDeckPattern.setTransform(new DOMMatrix().scale(0.5, 0.5));
+
+  // America Deep Quantum Reactor Vault Wall
+  const wc = document.createElement("canvas");
+  wc.width = 192; wc.height = 192;
+  const wg = wc.getContext("2d");
+  wg.scale(2, 2);
+  wg.fillStyle = "#0b1426";
+  wg.fillRect(0, 0, 96, 96);
+  wg.strokeStyle = "rgba(99, 102, 241, 0.18)";
+  wg.lineWidth = 1;
+  wg.strokeRect(4, 4, 88, 88);
+  wg.fillStyle = "rgba(56, 189, 248, 0.12)";
+  wg.fillRect(16, 46, 64, 4);
+  labWallPattern = ctx.createPattern(wc, "repeat");
+  if (labWallPattern && labWallPattern.setTransform) labWallPattern.setTransform(new DOMMatrix().scale(0.5, 0.5));
+}
+
+// ============================================================================
+// 2. GAME STATE & 100%-PROFITABLE ECONOMY MODEL
+// ============================================================================
+function createWorld(id, name, sub, isLab) {
+  return {
+    id, name, sub, isLab,
+    unlocked: id === "australia",
+    cash: 120,
+    scroll: 0,
+    rates: { shaft: 1.0, elev: 1.0, wh: 1.0 },
+    elev: { lv: 1, upgCost: 25, mgr: false, mgrCost: 60, hopper: 0, y: 0, targetY: 0, state: "idle", carry: 0, cap: 45 },
+    wh: { lv: 1, upgCost: 25, mgr: false, mgrCost: 60, x: 1, state: "idle", carry: 0, cap: 60 },
+    vault: { ct: 100 },
+    certs: { cut: false, color: false, clarity: false, carat: false },
+    shafts: isLab ? [
+      { id: 1, name: "CVD Bay Alpha", unlocked: true, unlockCost: 0, lv: 1, upgCost: 45, mgr: false, mgrCost: 110, baseYield: 18, baseWage: 3, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 },
+      { id: 2, name: "HPHT Anvil Core", unlocked: false, unlockCost: 480, lv: 1, upgCost: 180, mgr: false, mgrCost: 340, baseYield: 42, baseWage: 4, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 },
+      { id: 3, name: "Type IIa Matrix", unlocked: false, unlockCost: 2400, lv: 1, upgCost: 780, mgr: false, mgrCost: 1400, baseYield: 75, baseWage: 5, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 },
+      { id: 4, name: "Quantum Plasma", unlocked: false, unlockCost: 12000, lv: 1, upgCost: 3200, mgr: false, mgrCost: 5800, baseYield: 120, baseWage: 6, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 }
+    ] : [
+      { id: 1, name: "Alluvial Drift", unlocked: true, unlockCost: 0, lv: 1, upgCost: 15, mgr: false, mgrCost: 40, baseYield: 10, baseWage: 2, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 },
+      { id: 2, name: "Kimberlite Pipe", unlocked: false, unlockCost: 250, lv: 1, upgCost: 90, mgr: false, mgrCost: 180, baseYield: 26, baseWage: 3, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 },
+      { id: 3, name: "Upper Mantle", unlocked: false, unlockCost: 1400, lv: 1, upgCost: 450, mgr: false, mgrCost: 850, baseYield: 45, baseWage: 4, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 },
+      { id: 4, name: "Deep Craton", unlocked: false, unlockCost: 8500, lv: 1, upgCost: 2200, mgr: false, mgrCost: 4000, baseYield: 70, baseWage: 4, crate: 0, x: 0, state: "idle", timer: 0, sparkCd: 0, carry: 0, swing: 0 }
+    ]
+  };
+}
+
+const ST = {
+  t: 0,
+  wid: "australia",
+  adminUnlocked: false,
+  netPnl: 0,
+  worlds: {
+    australia: createWorld("australia", "Australia", "Outback Natural Diamond Mine", false),
+    america: createWorld("america", "America", "Lab-Grown CVD/HPHT Foundry", true)
+  },
+  mkt: {
+    spot: 2.35,
+    hist: [1.85, 1.96, 1.91, 2.02, 1.98, 2.11, 2.08, 2.18, 2.22, 2.19, 2.27, 2.35],
+    tm: 0,
+    refreshCd: 15,
+    offers: []
+  }
+};
+
+function cw() { return ST.worlds[ST.wid]; }
+function certCount(w = cw()) { return Object.values(w.certs).filter(Boolean).length; }
+function certBonus(w = cw()) { return certCount(w) * 0.15; }
+function effectiveSpot(w = cw()) { return Number((ST.mkt.spot * (1 + certBonus(w))).toFixed(2)); }
+
+// ============================================================================
+// 3. EXACT DIAMOND EXCHANGE SPOT MARKET & OFFERS
+// ============================================================================
+const BUYERS = {
+  good: [
+    ["Crown Sovereign Jeweler", "Collector Reserve"],
+    ["Tokyo Ginza Atelier", "Spot Surge Bid"],
+    ["Royal Antwerp Syndicate", "High-Purity Auction"]
+  ],
+  bad: [
+    ["Distressed Liquidation Desk", "Below-Cost Lowball"],
+    ["Cut-Rate Bulk Wholesaler", "Heavy Clearing Haircut"]
+  ]
+};
+
+function getEstWagePerCt(w = cw()) {
+  let totalWages = 0, totalYield = 0;
+  for (const s of w.shafts) {
+    if (!s.unlocked) continue;
+    totalWages += Math.max(1, Math.round(s.baseWage * w.rates.shaft));
+    totalYield += Math.round(s.baseYield * (1 + (s.lv - 1) * 0.25));
+  }
+  totalWages += Math.max(1, Math.round(2 * w.rates.elev)) + Math.max(1, Math.round(2 * w.rates.wh));
+  return Number((totalWages / Math.max(1, totalYield)).toFixed(2));
+}
+
+function makeOffer(forceGood) {
+  const w = cw();
+  const sp = effectiveSpot(w);
+  const avail = Math.max(50, Math.floor(w.vault.ct));
+  const good = forceGood !== undefined ? forceGood : Math.random() > 0.35;
+  const [buyer, tag] = BUYERS[good ? "good" : "bad"][Math.floor(Math.random() * BUYERS[good ? "good" : "bad"].length)];
+  const mult = good ? (1.28 + Math.random() * 0.45) : (0.36 + Math.random() * 0.14);
+  const price = Number((sp * mult).toFixed(2));
+  const qty = good
+    ? Math.min(avail, Math.max(30, Math.round(avail * (0.4 + Math.random() * 0.35))))
+    : Math.min(avail, Math.max(35, Math.round(avail * 0.4)));
+  const feePct = good ? 6 : 18;
+  const pct = Math.round((price / sp - 1) * 100);
+  return { good, buyer, tag, qty, price, feePct, pct };
+}
+
+function refreshOffers() {
+  ST.mkt.refreshCd = 15;
+  ST.mkt.offers = [makeOffer(true), makeOffer(false), makeOffer(true)];
+  renderTradeModal();
+}
+
+function acceptOffer(idx) {
+  const o = ST.mkt.offers[idx];
+  const w = cw();
+  if (!o || w.vault.ct < o.qty) return;
+  const gross = o.qty * o.price;
+  const fee = Math.round(gross * (o.feePct / 100));
+  const netPayout = Math.round(gross - fee);
+  const wageCost = Math.round(o.qty * getEstWagePerCt(w));
+  const netProfit = netPayout - wageCost;
+
+  w.vault.ct -= o.qty;
+  w.cash += netPayout;
+  ST.netPnl += netProfit;
+
+  emitSparks(window.innerWidth * 0.5, 120, o.good ? "#4ade80" : "#f87171", 16);
+  popText(window.innerWidth * 0.5, 110, `+$${netPayout.toLocaleString()}`, o.good ? "#4ade80" : "#f87171");
+  ST.mkt.offers[idx] = makeOffer();
+  renderTradeModal();
+}
+
+// ============================================================================
+// 4. SIMULATION UPDATE
+// ============================================================================
+function updateWorld(w, dt) {
+  if (!w.unlocked) return;
+
+  for (let i = 0; i < w.shafts.length; i++) {
+    const s = w.shafts[i];
+    if (!s.unlocked) continue;
+
+    if (s.mgr && s.state === "idle") {
+      s.state = (s.x > 0.5 && s.carry > 0) ? "walkLeft" : "walkRight";
+    }
+
+    const spd = (0.44 + s.lv * 0.018) * w.rates.shaft;
+    if (s.state === "walkRight") {
+      s.x += spd * dt;
+      s.swing += dt * 11 * w.rates.shaft;
+      if (s.x >= 1.0) {
+        s.x = 1.0;
+        s.state = "mine";
+        s.timer = 0;
+        s.sparkCd = 0;
+      }
+    } else if (s.state === "mine") {
+      s.x = 1.0;
+      s.timer += dt * w.rates.shaft;
+      s.swing += dt * 16 * w.rates.shaft;
+      s.sparkCd -= dt * w.rates.shaft;
+      if (s.sparkCd <= 0 && w.id === ST.wid) {
+        s.sparkCd = 0.34;
+        const layout = getLayoutMetrics();
+        const wallX = layout.tunX + layout.tunW - 4;
+        const rowY = M.surfY + 24 + i * M.rowH;
+        emitSparks(wallX, rowY + M.tunH - 22, w.isLab ? "#c084fc" : "#7dd3fc", 5);
+      }
+      if (s.timer >= 1.15) {
+        s.carry = Math.round(s.baseYield * (1 + (s.lv - 1) * 0.25));
+        s.state = "walkLeft";
+      }
+    } else if (s.state === "walkLeft") {
+      s.x -= spd * dt;
+      s.swing += dt * 11 * w.rates.shaft;
+      if (s.x <= 0.0) {
+        s.x = 0.0;
+        s.crate += s.carry;
+        s.carry = 0;
+        const wage = Math.max(1, Math.round(s.baseWage * w.rates.shaft));
+        if (w.cash >= wage) w.cash -= wage;
+        s.state = s.mgr ? "walkRight" : "idle";
+      }
+    }
+  }
+
+  const el = w.elev;
+  const elSpd = (145 + el.lv * 12) * w.rates.elev;
+  const elCap = Math.round(el.cap * (1 + (el.lv - 1) * 0.35));
+
+  if (el.mgr && el.state === "idle") {
+    const readyIdx = findDeepestCrateIdx(w);
+    if (readyIdx >= 0) {
+      el.targetY = getShaftFloorOffset(readyIdx);
+      el.state = "down";
+    }
+  }
+
+  if (el.state === "down") {
+    el.y += elSpd * dt;
+    if (el.y >= el.targetY) {
+      el.y = el.targetY;
+      for (let i = 0; i < w.shafts.length; i++) {
+        const s = w.shafts[i];
+        if (!s.unlocked || s.crate <= 0) continue;
+        if (getShaftFloorOffset(i) <= el.y + 4 && el.carry < elCap) {
+          const take = Math.min(s.crate, elCap - el.carry);
+          s.crate -= take;
+          el.carry += take;
+        }
+      }
+      el.state = "up";
+    }
+  } else if (el.state === "up") {
+    el.y -= elSpd * dt;
+    if (el.y <= 0) {
+      el.y = 0;
+      el.hopper += el.carry;
+      el.carry = 0;
+      const wage = Math.max(1, Math.round(2 * w.rates.elev));
+      if (w.cash >= wage) w.cash -= wage;
+      el.state = "idle";
+    }
+  }
+
+  const wh = w.wh;
+  const whSpd = (0.68 + wh.lv * 0.04) * w.rates.wh;
+  const whCap = Math.round(wh.cap * (1 + (wh.lv - 1) * 0.35));
+
+  if (wh.mgr && wh.state === "idle" && el.hopper > 0) {
+    wh.state = "toHopper";
+  }
+
+  if (wh.state === "toHopper") {
+    wh.x -= whSpd * dt;
+    if (wh.x <= 0) {
+      wh.x = 0;
+      const take = Math.min(el.hopper, whCap);
+      el.hopper -= take;
+      wh.carry = take;
+      wh.state = "toVault";
+    }
+  } else if (wh.state === "toVault") {
+    wh.x += whSpd * dt;
+    if (wh.x >= 1) {
+      wh.x = 1;
+      w.vault.ct += wh.carry;
+      wh.carry = 0;
+      const wage = Math.max(1, Math.round(2 * w.rates.wh));
+      if (w.cash >= wage) w.cash -= wage;
+      wh.state = (wh.mgr && el.hopper > 0) ? "toHopper" : "idle";
+    }
+  }
+}
+
+function findDeepestCrateIdx(w) {
+  for (let i = w.shafts.length - 1; i >= 0; i--) {
+    if (w.shafts[i].unlocked && w.shafts[i].crate > 0) return i;
+  }
+  return -1;
+}
+
+// ============================================================================
+// 5. GEOMETRY METRICS & REGION-THEMED ARTICULATED WORKER RIGS
+// ============================================================================
+const M = { surfY: 226, rowH: 108, tunH: 74, cabH: 46 };
+function getShaftFloorOffset(idx) {
+  return 24 + idx * M.rowH + M.tunH - M.cabH;
+}
+function getDeepestShaftBottom(w) {
+  let maxIdx = 0;
+  for (let i = 0; i < w.shafts.length; i++) if (w.shafts[i].unlocked) maxIdx = i;
+  return M.surfY + 24 + maxIdx * M.rowH + M.tunH;
+}
+function getLayoutMetrics() {
+  const W = window.innerWidth;
+  const elevX = Math.max(115, W * 0.13);
+  const whX = Math.min(W - 180, W * 0.72);
+  const shaftX = elevX + 10, shaftW = 46;
+  const tunX = shaftX + shaftW + 26;
+  const totalRowW = Math.min(W - tunX - 24, 620);
+  const tunW = Math.round(totalRowW * 0.66);
+  const chW = totalRowW - tunW;
+  return { W, elevX, whX, shaftX, shaftW, tunX, totalRowW, tunW, chW };
+}
+
+function drawWorkerRig(ctx, x, footY, dir, swing, morale, role, hasTool, working, carryCt, isLab) {
+  ctx.save();
+  ctx.translate(x, footY);
+  const stride = working ? 0 : Math.sin(swing) * 5;
+  const bob = working ? Math.abs(Math.sin(swing * 1.4)) * 1.2 : Math.abs(Math.cos(swing)) * 1.6;
+  const posture = morale < 0.8 ? 3 : (morale > 1.35 ? -1.5 : 0);
+
+  // Legs
+  ctx.strokeStyle = isLab ? "#334155" : "#1e3a8a";
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-1, -11 + bob); ctx.lineTo(-1 + stride, 0);
+  ctx.moveTo(1, -11 + bob); ctx.lineTo(1 - stride, 0);
+  ctx.stroke();
+
+  // Torso (Cleanroom Lab Coat in America vs Mining Vest in Australia)
+  ctx.fillStyle = isLab
+    ? (role === "miner" ? "#f8fafc" : (role === "elev" ? "#0284c7" : "#6366f1"))
+    : (role === "miner" ? "#2563eb" : (role === "elev" ? "#dc2626" : "#ea580c"));
+  ctx.beginPath();
+  ctx.roundRect(-4.5, -22 + bob + posture * 0.4, 9, 12, 3);
+  ctx.fill();
+
+  // Carried diamond pod/sack
+  if (carryCt > 0) {
+    ctx.fillStyle = isLab ? "#c084fc" : "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(-dir * 6, -17 + bob, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Head
+  ctx.fillStyle = "#fdba74";
+  ctx.beginPath();
+  ctx.arc(dir * 1, -26 + bob + posture * 0.6, 4.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (isLab) {
+    // Laser Safety Visor + Cleanroom Cap
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(-3.5 + dir * 2, -27.5 + bob + posture * 0.6, 7.5, 3);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.arc(dir * 1, -28 + bob + posture * 0.6, 4.6, Math.PI, 0);
+    ctx.fill();
+  } else {
+    // Mining Helmet + Headlamp
+    ctx.fillStyle = role === "elev" ? "#f8fafc" : "#facc15";
+    ctx.beginPath();
+    ctx.arc(dir * 1, -27.5 + bob + posture * 0.6, 4.8, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-4.5 + dir, -28 + bob + posture * 0.6, 9, 2);
+
+    if (role === "miner") {
+      const gx = dir * 5, gy = -27.5 + bob;
+      const grad = ctx.createLinearGradient(gx, gy, gx + dir * 42, gy + 6);
+      grad.addColorStop(0, "rgba(254, 240, 138, 0.42)");
+      grad.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 2);
+      ctx.lineTo(gx + dir * 42, gy - 12);
+      ctx.lineTo(gx + dir * 42, gy + 16);
+      ctx.lineTo(gx, gy + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Articulated Arm + Tool (Plasma Calibration Wand in America vs Pickaxe in Australia)
+  ctx.save();
+  ctx.translate(0, -19 + bob + posture * 0.4);
+  const armAngle = working ? (-0.75 + Math.sin(swing * 1.4) * 0.85) : (Math.sin(swing + Math.PI) * 0.35);
+  ctx.rotate(dir * armAngle);
+  ctx.strokeStyle = "#fdba74";
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(dir * 8, 5);
+  ctx.stroke();
+
+  if (hasTool) {
+    if (isLab) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(dir * 6, 4); ctx.lineTo(dir * 16, 1);
+      ctx.stroke();
+      if (working) {
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(dir * 16, 1); ctx.lineTo(dir * 24, -2);
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = "#92400e";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(dir * 6, 8); ctx.lineTo(dir * 16, -5);
+      ctx.stroke();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(dir * 11, -7); ctx.quadraticCurveTo(dir * 17, -5, dir * 19, 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  if (morale < 0.8) {
+    ctx.fillStyle = "#38bdf8"; ctx.font = "900 9px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("💤", 0, -34 + bob);
+  } else if (morale > 1.35) {
+    ctx.fillStyle = "#facc15"; ctx.font = "900 9px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("⚡", 0, -34 + bob);
+  }
+  ctx.restore();
+}
+
+// ============================================================================
+// 6. FINE-LINE CARTOGRAPHIC WORLD ATLAS (AUSTRALIA & AMERICA ONLY LABELED)
+// ============================================================================
+let atlasBuffer = null;
+function buildAtlasBuffer() {
+  const aw = 1440, ah = 800;
+  const c = document.createElement("canvas");
+  c.width = aw; c.height = ah;
+  const g = c.getContext("2d");
+
+  const bg = g.createRadialGradient(aw * 0.5, ah * 0.48, 80, aw * 0.5, ah * 0.5, aw * 0.65);
+  bg.addColorStop(0, "#0b1e38");
+  bg.addColorStop(0.55, "#071426");
+  bg.addColorStop(1, "#040b16");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, aw, ah);
+
+  for (let i = 1; i < 24; i++) {
+    const gx = (aw / 24) * i;
+    g.strokeStyle = i === 12 ? "rgba(56,189,248,0.18)" : "rgba(148,163,184,0.065)";
+    g.lineWidth = i === 12 ? 0.9 : 0.55;
+    g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, ah); g.stroke();
+  }
+  for (let j = 1; j < 12; j++) {
+    const gy = (ah / 12) * j;
+    const isEq = j === 6, isTropic = j === 4 || j === 8;
+    g.strokeStyle = isEq ? "rgba(56,189,248,0.22)" : isTropic ? "rgba(250,204,21,0.12)" : "rgba(148,163,184,0.065)";
+    g.lineWidth = isEq ? 0.95 : 0.55;
+    if (isTropic) g.setLineDash([5, 5]);
+    g.beginPath(); g.moveTo(0, gy); g.lineTo(aw, gy); g.stroke();
+    g.setLineDash([]);
+  }
+
+  const LAND = [
+    { role: "america", pts: [[0.06,0.17],[0.10,0.13],[0.15,0.13],[0.21,0.11],[0.27,0.10],[0.32,0.12],[0.35,0.16],[0.33,0.20],[0.36,0.23],[0.34,0.27],[0.31,0.31],[0.29,0.36],[0.27,0.40],[0.25,0.41],[0.24,0.38],[0.22,0.39],[0.21,0.43],[0.24,0.47],[0.27,0.50],[0.25,0.51],[0.21,0.47],[0.18,0.43],[0.16,0.37],[0.14,0.31],[0.13,0.24],[0.09,0.22],[0.05,0.20]] },
+    { role: "america", pts: [[0.28,0.07],[0.33,0.06],[0.36,0.09],[0.33,0.11],[0.29,0.10]] },
+    { role: "america", pts: [[0.21,0.07],[0.26,0.06],[0.27,0.09],[0.22,0.09]] },
+    { role: "america", pts: [[0.02,0.22],[0.05,0.21],[0.06,0.225],[0.03,0.23]] },
+    { role: "america", pts: [[0.26,0.43],[0.30,0.435],[0.31,0.45],[0.27,0.445]] },
+    { role: "neutral", pts: [[0.37,0.05],[0.44,0.04],[0.47,0.08],[0.44,0.14],[0.40,0.17],[0.38,0.12]] },
+    { role: "neutral", pts: [[0.27,0.51],[0.31,0.50],[0.36,0.53],[0.40,0.58],[0.39,0.65],[0.36,0.72],[0.33,0.79],[0.31,0.86],[0.29,0.85],[0.28,0.76],[0.27,0.66],[0.25,0.58]] },
+    { role: "neutral", pts: [[0.465,0.21],[0.48,0.20],[0.485,0.24],[0.468,0.245]] },
+    { role: "neutral", pts: [[0.49,0.16],[0.53,0.11],[0.57,0.12],[0.56,0.17],[0.53,0.19],[0.50,0.18]] },
+    { role: "neutral", pts: [[0.47,0.26],[0.51,0.21],[0.56,0.20],[0.60,0.22],[0.61,0.28],[0.58,0.32],[0.55,0.31],[0.53,0.34],[0.51,0.31],[0.48,0.32],[0.465,0.29]] },
+    { role: "neutral", pts: [[0.47,0.35],[0.53,0.34],[0.58,0.36],[0.61,0.41],[0.64,0.46],[0.61,0.53],[0.59,0.61],[0.56,0.69],[0.53,0.71],[0.51,0.64],[0.50,0.55],[0.46,0.50],[0.44,0.44],[0.45,0.38]] },
+    { role: "neutral", pts: [[0.625,0.61],[0.64,0.60],[0.635,0.67],[0.62,0.67]] },
+    { role: "neutral", pts: [[0.58,0.15],[0.66,0.11],[0.76,0.11],[0.86,0.13],[0.94,0.16],[0.91,0.21],[0.86,0.24],[0.85,0.31],[0.82,0.38],[0.78,0.43],[0.74,0.46],[0.71,0.41],[0.68,0.45],[0.65,0.40],[0.61,0.37],[0.60,0.28],[0.57,0.21]] },
+    { role: "neutral", pts: [[0.885,0.26],[0.90,0.25],[0.895,0.31],[0.878,0.32]] },
+    { role: "neutral", pts: [[0.76,0.47],[0.79,0.48],[0.80,0.51],[0.77,0.50]] },
+    { role: "neutral", pts: [[0.81,0.47],[0.84,0.46],[0.845,0.50],[0.815,0.50]] },
+    { role: "neutral", pts: [[0.86,0.50],[0.90,0.51],[0.91,0.54],[0.865,0.53]] },
+    { role: "australia", pts: [[0.77,0.61],[0.81,0.58],[0.85,0.57],[0.88,0.59],[0.91,0.63],[0.92,0.68],[0.90,0.73],[0.86,0.75],[0.83,0.73],[0.79,0.73],[0.76,0.70],[0.75,0.65]] },
+    { role: "australia", pts: [[0.875,0.765],[0.892,0.765],[0.888,0.785],[0.874,0.782]] },
+    { role: "neutral", pts: [[0.945,0.72],[0.958,0.715],[0.955,0.745],[0.942,0.742]] },
+    { role: "neutral", pts: [[0.932,0.755],[0.948,0.752],[0.940,0.788],[0.925,0.782]] }
+  ];
+
+  for (const poly of LAND) {
+    g.beginPath();
+    poly.pts.forEach(([nx, ny], idx) => {
+      if (idx === 0) g.moveTo(nx * aw, ny * ah);
+      else g.lineTo(nx * aw, ny * ah);
+    });
+    g.closePath();
+    g.strokeStyle = poly.role === "australia" ? "rgba(251,191,36,0.16)" : poly.role === "america" ? "rgba(56,189,248,0.16)" : "rgba(56,189,248,0.06)";
+    g.lineWidth = 7;
+    g.stroke();
+  }
+
+  for (const poly of LAND) {
+    g.beginPath();
+    poly.pts.forEach(([nx, ny], idx) => {
+      if (idx === 0) g.moveTo(nx * aw, ny * ah);
+      else g.lineTo(nx * aw, ny * ah);
+    });
+    g.closePath();
+    if (poly.role === "australia") {
+      g.fillStyle = "rgba(180, 83, 9, 0.42)";
+      g.strokeStyle = "#fbbf24";
+      g.lineWidth = 1.25;
+    } else if (poly.role === "america") {
+      g.fillStyle = "rgba(29, 78, 216, 0.42)";
+      g.strokeStyle = "#38bdf8";
+      g.lineWidth = 1.25;
+    } else {
+      g.fillStyle = "rgba(30, 41, 59, 0.65)";
+      g.strokeStyle = "rgba(148, 163, 184, 0.42)";
+      g.lineWidth = 0.75;
+    }
+    g.fill();
+    g.stroke();
+  }
+
+  const MICRO_LINES = [
+    [[0.81,0.58],[0.81,0.73]], [[0.85,0.57],[0.85,0.74]], [[0.85,0.65],[0.915,0.65]],
+    [[0.13,0.24],[0.33,0.24]], [[0.14,0.31],[0.31,0.31]], [[0.21,0.24],[0.21,0.39]],
+    [[0.26,0.23],[0.285,0.23],[0.29,0.25],[0.265,0.25]]
+  ];
+  g.strokeStyle = "rgba(226, 232, 240, 0.24)";
+  g.lineWidth = 0.7;
+  for (const line of MICRO_LINES) {
+    g.beginPath();
+    line.forEach(([nx, ny], i) => {
+      if (i === 0) g.moveTo(nx * aw, ny * ah);
+      else g.lineTo(nx * aw, ny * ah);
+    });
+    g.stroke();
+  }
+
+  const cx = 86, cy = ah - 82;
+  g.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  g.lineWidth = 0.9;
+  g.beginPath(); g.arc(cx, cy, 26, 0, Math.PI * 2); g.stroke();
+  g.beginPath();
+  g.moveTo(cx, cy - 34); g.lineTo(cx, cy + 34);
+  g.moveTo(cx - 34, cy); g.lineTo(cx + 34, cy);
+  g.stroke();
+  g.fillStyle = "rgba(248, 250, 252, 0.6)";
+  g.font = "900 10px sans-serif";
+  g.textAlign = "center";
+  g.fillText("N", cx, cy - 38);
+
+  atlasBuffer = c;
+}
+
+function sizeHiDPICanvas(cv) {
+  const rect = cv.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(10, Math.floor(rect.width * dpr));
+  const h = Math.max(10, Math.floor(rect.height * dpr));
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g, W: rect.width, H: rect.height };
+}
+
+let atlasPinHits = [];
+function renderAtlasCanvas() {
+  const cv = document.getElementById("atlasCanvas");
+  if (!cv) return;
+  if (!atlasBuffer) buildAtlasBuffer();
+  const { g, W, H } = sizeHiDPICanvas(cv);
+  g.clearRect(0, 0, W, H);
+  g.drawImage(atlasBuffer, 0, 0, W, H);
+
+  const aus = { x: W * 0.84, y: H * 0.66 };
+  const ame = { x: W * 0.22, y: H * 0.29 };
+
+  g.save();
+  g.strokeStyle = ST.worlds.america.unlocked ? "rgba(74, 222, 128, 0.75)" : "rgba(56, 189, 248, 0.45)";
+  g.lineWidth = 1.6;
+  g.setLineDash([6, 6]);
+  g.lineDashOffset = -ST.t * 24;
+  g.beginPath();
+  g.moveTo(aus.x, aus.y);
+  g.quadraticCurveTo(W * 0.52, H * 0.14, ame.x, ame.y);
+  g.stroke();
+  g.restore();
+
+  const pins = [
+    { id: "australia", label: "Australia", x: aus.x, y: aus.y, col: "#fbbf24", active: ST.wid === "australia", unlocked: true },
+    { id: "america", label: "America", x: ame.x, y: ame.y, col: "#38bdf8", active: ST.wid === "america", unlocked: ST.worlds.america.unlocked }
+  ];
+  atlasPinHits = pins;
+
+  for (const p of pins) {
+    const pulse = 7 + Math.sin(ST.t * 4) * 2.5;
+    g.strokeStyle = p.col;
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(p.x, p.y, pulse, 0, Math.PI * 2); g.stroke();
+
+    g.fillStyle = p.col;
+    g.beginPath(); g.arc(p.x, p.y, 4.5, 0, Math.PI * 2); g.fill();
+
+    g.fillStyle = p.active ? "rgba(15, 23, 42, 0.94)" : "rgba(15, 23, 42, 0.84)";
+    g.strokeStyle = p.col;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.roundRect(p.x - 42, p.y - 30, 84, 20, 999);
+    g.fill(); g.stroke();
+
+    g.fillStyle = "#f8fafc";
+    g.font = "900 11px Inter, sans-serif";
+    g.textAlign = "center";
+    g.fillText(p.label, p.x, p.y - 16);
+  }
+}
+
+document.getElementById("atlasCanvas").addEventListener("pointerdown", e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  for (const p of atlasPinHits) {
+    if (Math.hypot(x - p.x, y - (p.y - 10)) <= 46 && p.unlocked) {
+      switchWorld(p.id);
+      break;
+    }
+  }
+});
+
+// ============================================================================
+// 7. RAZOR-SHARP RETINA MAIN RENDER PIPELINE (DISTINCT AMERICA GRAPHICS)
+// ============================================================================
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let hitBoxes = [];
+
+function regScreenHit(x, y, w, h, fn) {
+  hitBoxes.push({ x, y, w, h, fn });
+}
+function regWorldHit(x, y, w, h, fn) {
+  hitBoxes.push({ x, y: y - cw().scroll, w, h, fn });
+}
+
+function drawPillBtn(x, y, w, h, topTxt, subTxt, bg1, bg2, borderCol) {
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, bg1);
+  grad.addColorStop(1, bg2);
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 999);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  if (subTxt) {
+    ctx.font = "900 10.5px Inter, sans-serif";
+    ctx.fillText(topTxt, x + w * 0.5, y + h * 0.44);
+    ctx.font = "800 10.5px Inter, sans-serif";
+    ctx.fillStyle = "#fef9c3";
+    ctx.fillText(subTxt, x + w * 0.5, y + h * 0.82);
+  } else {
+    ctx.font = "900 11px Inter, sans-serif";
+    ctx.fillText(topTxt, x + w * 0.5, y + h * 0.64);
+  }
+}
+
+function drawTower(x, surfY, lv, upgCost, mgr, mgrCost, stockCt, canUpg, canMgr, isLab) {
+  const tw = 66, th = 82;
+  const ty = surfY - th;
+
+  ctx.fillStyle = isLab ? "#c084fc" : "#38bdf8";
+  ctx.font = "900 11.5px Inter, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`💎 ${Math.floor(stockCt)}`, x + tw * 0.5, ty - 42);
+
+  const upgBox = [x - 4, ty - 36, tw + 8, 28];
+  drawPillBtn(
+    upgBox[0], upgBox[1], upgBox[2], upgBox[3],
+    `Lv.${lv}`, `$${fmtNum(upgCost)}`,
+    canUpg ? "#f59e0b" : "#475569",
+    canUpg ? "#b45309" : "#334155",
+    canUpg ? "#fde047" : "#64748b"
+  );
+
+  if (isLab) {
+    // Sleek Glass & Titanium Lab Module Tower in America
+    ctx.fillStyle = "#0ea5e9";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(x - 4, ty, tw + 8, 13, 5);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x, ty + 13, tw, th - 13);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeRect(x, ty + 13, tw, th - 13);
+
+    // Glowing Cyan Glass Bay Window
+    ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+    ctx.fillRect(x + 12, surfY - 28, tw - 24, 28);
+  } else {
+    // Corrugated Outback Timber Tower in Australia
+    ctx.fillStyle = "#c2410c";
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, ty + 14);
+    ctx.lineTo(x + 8, ty);
+    ctx.lineTo(x + tw - 8, ty);
+    ctx.lineTo(x + tw + 6, ty + 14);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(x, ty + 14, tw, th - 14);
+    ctx.strokeRect(x, ty + 14, tw, th - 14);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x + 16, surfY - 28, tw - 32, 28);
+  }
+
+  const mgrBox = [x + 6, ty + 22, tw - 12, 25];
+  drawPillBtn(
+    mgrBox[0], mgrBox[1], mgrBox[2], mgrBox[3],
+    mgr ? "✓ Mgr" : "Mgr",
+    mgr ? "" : `$${fmtNum(mgrCost)}`,
+    mgr ? "#16a34a" : (canMgr ? "#475569" : "#334155"),
+    mgr ? "#15803d" : (canMgr ? "#334155" : "#1e293b"),
+    mgr ? "#4ade80" : "#94a3b8"
+  );
+
+  return { upgBox, mgrBox };
+}
+
+function render() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!soilPattern) buildPatterns(ctx);
+
+  hitBoxes = [];
+  const w = cw();
+  const maxScroll = Math.max(0, M.surfY + 24 + w.shafts.length * M.rowH + 80 - H);
+  w.scroll = Math.max(0, Math.min(maxScroll, w.scroll));
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(0, -w.scroll);
+
+  // 1. DISTINCT REGION SKYLINE & SURFACE ENVIRONMENT
+  if (w.isLab) {
+    // AMERICA: Sleek Twilight Indigo Aerospace & CVD Lab Campus
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, M.surfY);
+    skyGrad.addColorStop(0, "#081226");
+    skyGrad.addColorStop(0.55, "#11284b");
+    skyGrad.addColorStop(1, "#1e3a5f");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, M.surfY);
+
+    // Subtle twilight stars
+    ctx.fillStyle = "rgba(226, 232, 240, 0.55)";
+    for (const [sx, sy] of [[0.12, 58], [0.28, 72], [0.44, 54], [0.68, 66], [0.83, 52]]) {
+      ctx.beginPath(); ctx.arc(W * sx, sy, 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Background High-Tech Glass Synthesis Towers & Cooling Turbines
+    const bldgs = [
+      [W * 0.25, 92, 54],
+      [W * 0.42, 118, 68],
+      [W * 0.56, 84, 52],
+      [W * 0.86, 102, 62]
+    ];
+    for (const [bx, bh, bw] of bldgs) {
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(bx - bw * 0.5, M.surfY - bh, bw, bh);
+      ctx.strokeRect(bx - bw * 0.5, M.surfY - bh, bw, bh);
+
+      // Glowing cyan/indigo glass window strips
+      ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+      for (let wy = M.surfY - bh + 12; wy < M.surfY - 12; wy += 14) {
+        ctx.fillRect(bx - bw * 0.36, wy, bw * 0.72, 5);
+      }
+    }
+
+    // Satellite Laser Uplink Dish on Campus Center
+    const dx = W * 0.49, dy = M.surfY - 118;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(dx, dy - 8, 14, 0.2 * Math.PI, 0.95 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + 8, dy - 16); ctx.stroke();
+
+    // Titanium Lab Campus Deck Strip
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, M.surfY - 7, W, 7);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(0, M.surfY - 2, W, 2);
+
+    // Subterranean Clean-Room & Quantum Reactor Vault
+    const soilH = 175;
+    ctx.fillStyle = labDeckPattern;
+    ctx.fillRect(0, M.surfY, W, soilH);
+    ctx.fillStyle = labWallPattern;
+    ctx.fillRect(0, M.surfY + soilH, W, Math.max(H + w.scroll, 900));
+  } else {
+    // AUSTRALIA: Warm Outback Sky, Volumetric Sunbeams, Snow-Capped Ranges & Sandstone
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, M.surfY);
+    skyGrad.addColorStop(0, "#3b74db");
+    skyGrad.addColorStop(1, "#8cb8fc");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, M.surfY);
+
+    const sunX = W * 0.56, sunY = 76;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    for (let i = 0; i < 16; i++) {
+      ctx.rotate((Math.PI * 2) / 16);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(-14, 240); ctx.lineTo(14, 240);
+      ctx.closePath(); ctx.fill();
+    }
+    const sunGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+    sunGlow.addColorStop(0, "#fef9c3");
+    sunGlow.addColorStop(0.5, "rgba(254, 240, 138, 0.55)");
+    sunGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+    ctx.fillStyle = sunGlow;
+    ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    for (const [cx, cy] of [[W * 0.16, 62], [W * 0.85, 68]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.arc(cx + 16, cy - 4, 21, 0, Math.PI * 2);
+      ctx.arc(cx + 32, cy + 2, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const peaks = [[W * 0.14, 88, 62], [W * 0.62, 108, 74], [W * 0.87, 92, 60]];
+    for (const [px, ph, pwPeak] of peaks) {
+      ctx.fillStyle = "#64748b";
+      ctx.beginPath();
+      ctx.moveTo(px - pwPeak, M.surfY - 8);
+      ctx.lineTo(px, M.surfY - ph);
+      ctx.lineTo(px + pwPeak, M.surfY - 8);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.moveTo(px - pwPeak * 0.36, M.surfY - ph * 0.64);
+      ctx.lineTo(px, M.surfY - ph);
+      ctx.lineTo(px + pwPeak * 0.36, M.surfY - ph * 0.64);
+      ctx.lineTo(px + pwPeak * 0.14, M.surfY - ph * 0.58);
+      ctx.lineTo(px, M.surfY - ph * 0.65);
+      ctx.lineTo(px - pwPeak * 0.14, M.surfY - ph * 0.58);
+      ctx.closePath(); ctx.fill();
+    }
+
+    ctx.fillStyle = "#4ade80";
+    ctx.beginPath();
+    ctx.moveTo(0, M.surfY);
+    ctx.quadraticCurveTo(W * 0.35, M.surfY - 22, W * 0.7, M.surfY - 6);
+    ctx.quadraticCurveTo(W * 0.88, M.surfY - 14, W, M.surfY - 4);
+    ctx.lineTo(W, M.surfY);
+    ctx.closePath(); ctx.fill();
+
+    for (const tx of [W * 0.115, W * 0.245, W * 0.695, W * 0.80]) {
+      ctx.fillStyle = "#166534";
+      for (let tier = 0; tier < 3; tier++) {
+        const ty = M.surfY - 10 - tier * 10;
+        const tw = 16 - tier * 3;
+        ctx.beginPath();
+        ctx.moveTo(tx - tw, ty); ctx.lineTo(tx, ty - 14); ctx.lineTo(tx + tw, ty);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    const soilH = 175;
+    ctx.fillStyle = soilPattern;
+    ctx.fillRect(0, M.surfY, W, soilH);
+    ctx.fillStyle = rockPattern;
+    ctx.fillRect(0, M.surfY + soilH, W, Math.max(H + w.scroll, 900));
+
+    ctx.fillStyle = "#64748b";
+    for (let sx = 12; sx < W; sx += 52) {
+      ctx.beginPath(); ctx.roundRect(sx, M.surfY + 4, 18, 7, 3); ctx.fill();
+    }
+  }
+
+  // 2. Towers & Logistics Layout
+  const { elevX, whX, shaftX, shaftW, tunX, totalRowW, tunW, chW } = getLayoutMetrics();
+
+  const elevUI = drawTower(elevX, M.surfY, w.elev.lv, w.elev.upgCost, w.elev.mgr, w.elev.mgrCost, w.elev.hopper, w.cash >= w.elev.upgCost, w.cash >= w.elev.mgrCost, w.isLab);
+  regWorldHit(...elevUI.upgBox, () => {
+    if (w.cash >= w.elev.upgCost) {
+      w.cash -= w.elev.upgCost;
+      w.elev.lv++;
+      w.elev.upgCost = Math.round(w.elev.upgCost * 1.65);
+    }
+  });
+  regWorldHit(...elevUI.mgrBox, () => {
+    if (!w.elev.mgr && w.cash >= w.elev.mgrCost) {
+      w.cash -= w.elev.mgrCost;
+      w.elev.mgr = true;
+    } else if (w.elev.state === "idle") {
+      const idx = findDeepestCrateIdx(w);
+      if (idx >= 0) {
+        w.elev.targetY = getShaftFloorOffset(idx);
+        w.elev.state = "down";
+      }
+    }
+  });
+
+  const whUI = drawTower(whX, M.surfY, w.wh.lv, w.wh.upgCost, w.wh.mgr, w.wh.mgrCost, w.vault.ct, w.cash >= w.wh.upgCost, w.cash >= w.wh.mgrCost, w.isLab);
+  regWorldHit(...whUI.upgBox, () => {
+    if (w.cash >= w.wh.upgCost) {
+      w.cash -= w.wh.upgCost;
+      w.wh.lv++;
+      w.wh.upgCost = Math.round(w.wh.upgCost * 1.65);
+    }
+  });
+  regWorldHit(...whUI.mgrBox, () => {
+    if (!w.wh.mgr && w.cash >= w.wh.mgrCost) {
+      w.cash -= w.wh.mgrCost;
+      w.wh.mgr = true;
+    } else if (w.wh.state === "idle" && w.elev.hopper > 0) {
+      w.wh.state = "toHopper";
+    }
+  });
+
+  // 3. Surface Minecart / Mag-Lev Hover Pod Transporter
+  const cartStart = elevX + 86, cartEnd = whX - 18;
+  const cartX = cartStart + (cartEnd - cartStart) * w.wh.x;
+
+  if (!w.wh.mgr && w.wh.state === "idle" && w.elev.hopper > 0) {
+    ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + Math.sin(ST.t * 5) * 0.35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cartX + 2, M.surfY - 14, 20, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  if (w.isLab) {
+    // Mag-Lev Hover Transporter in America
+    ctx.fillStyle = "#0284c7";
+    ctx.beginPath(); ctx.roundRect(cartX - 16, M.surfY - 14, 18, 9, 4); ctx.fill();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(cartX - 14, M.surfY - 4, 14, 2);
+  } else {
+    // Steel Minecart in Australia
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(cartX - 14, M.surfY - 12, 16, 9);
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(cartX - 10, M.surfY - 2, 3, 0, Math.PI * 2);
+    ctx.arc(cartX - 2, M.surfY - 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (w.wh.carry > 0) {
+    ctx.fillStyle = w.isLab ? "#c084fc" : "#38bdf8";
+    ctx.beginPath(); ctx.arc(cartX - 6, M.surfY - 14, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  drawWorkerRig(ctx, cartX + 8, M.surfY, w.wh.state === "toHopper" ? -1 : 1, ST.t * (w.wh.state === "idle" ? 0 : 12), w.rates.wh, "wh", false, false, 0, w.isLab);
+
+  regWorldHit(cartStart - 22, M.surfY - 40, (cartEnd - cartStart) + 46, 44, () => {
+    if (w.wh.state === "idle") {
+      if (w.elev.hopper > 0) {
+        w.wh.state = "toHopper";
+        emitSparks(cartX, M.surfY - 14, "#facc15", 8);
+        popText(cartX, M.surfY - 34, "🛒 HAUL!", "#4ade80");
+      } else {
+        popText(cartX, M.surfY - 34, "Hopper Empty", "#94a3b8");
+      }
+    } else {
+      w.wh.x += (w.wh.state === "toHopper" ? -0.14 : 0.14);
+      emitSparks(cartX, M.surfY - 14, "#38bdf8", 5);
+    }
+  });
+
+  // 4. Vertical Elevator / Pneumatic Glass Plasma Hoist Tube
+  const shaftBottom = getDeepestShaftBottom(w);
+  ctx.fillStyle = w.isLab ? "#091326" : "#0f172a";
+  ctx.fillRect(shaftX, M.surfY, shaftW, shaftBottom - M.surfY);
+  ctx.strokeStyle = w.isLab ? "#38bdf8" : "#334155";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(shaftX, M.surfY, shaftW, shaftBottom - M.surfY);
+
+  const cabY = M.surfY + w.elev.y;
+  if (!w.elev.mgr && w.elev.state === "idle" && findDeepestCrateIdx(w) >= 0) {
+    ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + Math.sin(ST.t * 5) * 0.35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(shaftX + shaftW * 0.5, cabY + M.cabH * 0.5, 25, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.strokeStyle = w.isLab ? "#38bdf8" : "#94a3b8";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(shaftX + shaftW * 0.5, M.surfY);
+  ctx.lineTo(shaftX + shaftW * 0.5, cabY);
+  ctx.stroke();
+
+  ctx.fillStyle = w.isLab ? "rgba(56, 189, 248, 0.25)" : "#e2e8f0";
+  ctx.strokeStyle = w.isLab ? "#7dd3fc" : "#94a3b8";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(shaftX + 4, cabY, shaftW - 8, M.cabH, 6);
+  ctx.fill();
+  if (w.isLab) ctx.stroke();
+  drawWorkerRig(ctx, shaftX + shaftW * 0.5, cabY + M.cabH - 4, 1, 0, w.rates.elev, "elev", false, false, 0, w.isLab);
+
+  regWorldHit(shaftX - 4, M.surfY, shaftW + 8, shaftBottom - M.surfY, () => {
+    if (w.elev.state === "idle") {
+      const idx = findDeepestCrateIdx(w);
+      if (idx >= 0) {
+        w.elev.targetY = getShaftFloorOffset(idx);
+        w.elev.state = "down";
+        emitSparks(shaftX + shaftW * 0.5, cabY + 20, "#facc15", 8);
+        popText(shaftX + shaftW * 0.5, cabY - 8, "🛗 HOIST!", "#38bdf8");
+      } else {
+        popText(shaftX + shaftW * 0.5, cabY - 8, "No Crates Yet", "#94a3b8");
+      }
+    } else {
+      w.elev.y += (w.elev.state === "down" ? 28 : -28);
+      emitSparks(shaftX + shaftW * 0.5, cabY + 20, "#38bdf8", 5);
+    }
+  });
+
+  // 5. Subterranean Mining Tunnels (Australia) vs Clean-Room CVD Reactor Bays (America)
+  for (let i = 0; i < w.shafts.length; i++) {
+    const s = w.shafts[i];
+    const rowY = M.surfY + 24 + i * M.rowH;
+
+    if (!s.unlocked) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(tunX, rowY + 6, totalRowW, M.tunH - 12, 12);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 13px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`🔒 ${s.name}`, tunX + 18, rowY + M.tunH * 0.5 + 4);
+
+      const canUnlock = w.cash >= s.unlockCost;
+      const uBox = [tunX + totalRowW - 104, rowY + 17, 90, 38];
+      drawPillBtn(
+        uBox[0], uBox[1], uBox[2], uBox[3],
+        "Unlock", `$${fmtNum(s.unlockCost)}`,
+        canUnlock ? "#22c55e" : "#475569",
+        canUnlock ? "#15803d" : "#334155",
+        canUnlock ? "#4ade80" : "#64748b"
+      );
+      regWorldHit(...uBox, () => {
+        if (w.cash >= s.unlockCost) {
+          w.cash -= s.unlockCost;
+          s.unlocked = true;
+          emitSparks(tunX + totalRowW * 0.5, rowY + M.tunH * 0.5, "#4ade80", 18);
+        }
+      });
+      continue;
+    }
+
+    if (w.isLab) {
+      // AMERICA: White/Slate Cleanroom Corridor + Glowing LED Strip Lighting
+      ctx.fillStyle = "#162238";
+      ctx.fillRect(tunX, rowY, tunW, M.tunH);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(tunX, rowY, tunW, M.tunH);
+
+      // Overhead Cyan Cleanroom Light Strips
+      ctx.fillStyle = "#38bdf8";
+      for (let b = 0; b < 3; b++) {
+        ctx.fillRect(tunX + 34 + b * (tunW / 3.2), rowY + 3, 44, 3);
+      }
+    } else {
+      // AUSTRALIA: Timber-Braced Outback Tunnel + Hanging Lantern
+      ctx.fillStyle = "#26150a";
+      ctx.fillRect(tunX, rowY, tunW, M.tunH);
+      ctx.fillStyle = "#452712";
+      const bays = 4;
+      for (let b = 0; b <= bays; b++) {
+        const bx = tunX + (tunW / bays) * b;
+        ctx.fillRect(bx - 3, rowY, 6, M.tunH);
+      }
+      ctx.fillRect(tunX, rowY, tunW, 6);
+
+      const lx = tunX + 76;
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(lx, rowY + 6); ctx.lineTo(lx, rowY + 16); ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(lx - 3, rowY + 16, 6, 7);
+    }
+
+    // Mgr Pill above Left Tunnel Entrance
+    const smBox = [tunX + 26, rowY - 29, 54, 24];
+    drawPillBtn(
+      smBox[0], smBox[1], smBox[2], smBox[3],
+      s.mgr ? "✓ Mgr" : "Mgr",
+      s.mgr ? "" : `$${fmtNum(s.mgrCost)}`,
+      s.mgr ? "#16a34a" : (w.cash >= s.mgrCost ? "#475569" : "#334155"),
+      s.mgr ? "#15803d" : (w.cash >= s.mgrCost ? "#334155" : "#1e293b"),
+      s.mgr ? "#4ade80" : "#94a3b8"
+    );
+    regWorldHit(...smBox, () => {
+      if (!s.mgr && w.cash >= s.mgrCost) {
+        w.cash -= s.mgrCost;
+        s.mgr = true;
+        if (s.state === "idle") s.state = "walkRight";
+      } else if (s.state === "idle") {
+        s.state = "walkRight";
+      }
+    });
+
+    // Left Deposit Crate / Cryo Container & Carat Readout
+    ctx.fillStyle = w.isLab ? "#0284c7" : "#78350f";
+    ctx.fillRect(tunX + 8, rowY + M.tunH - 18, 22, 18);
+    ctx.fillStyle = w.isLab ? "#c084fc" : "#38bdf8";
+    ctx.font = "900 11px Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`💎 ${Math.floor(s.crate)}`, tunX + 34, rowY + M.tunH - 5);
+
+    // Right Diamond Chamber (Glowing Violet/Cyan CVD Reactor in America vs Diamond Rock Wall in Australia)
+    const chX = tunX + tunW;
+    ctx.fillStyle = w.isLab ? "#121c33" : "#17253b";
+    ctx.fillRect(chX, rowY, chW, M.tunH);
+    ctx.strokeStyle = w.isLab ? "#6366f1" : "#334155";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(chX, rowY, chW, M.tunH);
+
+    if (w.isLab) {
+      // Glowing Violet/Cyan Plasma Reactor Core
+      const pGrad = ctx.createRadialGradient(chX + chW * 0.5, rowY + M.tunH * 0.5, 4, chX + chW * 0.5, rowY + M.tunH * 0.5, chW * 0.45);
+      pGrad.addColorStop(0, "rgba(192, 132, 252, 0.48)");
+      pGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = pGrad;
+      ctx.fillRect(chX + 2, rowY + 2, chW - 4, M.tunH - 4);
+      ctx.fillStyle = "#c084fc";
+      ctx.fillRect(chX - 2, rowY + 14, 4, M.tunH - 22);
+    } else {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(chX - 2, rowY + 14, 4, M.tunH - 22);
+      const gems = [[0.14, 0.28], [0.34, 0.72], [0.76, 0.32], [0.82, 0.75]];
+      ctx.fillStyle = "#7dd3fc";
+      for (const [gx, gy] of gems) {
+        const px = chX + gx * chW, py = rowY + gy * M.tunH;
+        ctx.beginPath();
+        ctx.moveTo(px, py - 4); ctx.lineTo(px + 4, py); ctx.lineTo(px, py + 4); ctx.lineTo(px - 4, py);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // Articulated Worker walking ALL the way to chX - 18
+    const minX = tunX + 34;
+    const maxX = chX - 18;
+    const mx = minX + s.x * (maxX - minX);
+    const mDir = s.state === "walkLeft" ? -1 : 1;
+    if (!s.mgr && s.state === "idle") {
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + Math.sin(ST.t * 5) * 0.35})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, rowY + M.tunH - 15, 20, 0, Math.PI * 2); ctx.stroke();
+    }
+    drawWorkerRig(ctx, mx, rowY + M.tunH, mDir, s.swing, w.rates.shaft, "miner", true, s.state === "mine", s.carry, w.isLab);
+
+    regWorldHit(tunX, rowY, tunW, M.tunH, () => {
+      if (s.state === "idle") {
+        s.state = "walkRight";
+        emitSparks(mx, rowY + M.tunH - 16, "#facc15", 8);
+        popText(mx, rowY + 12, w.isLab ? "⚛️ SYNTH!" : "⛏️ DIG!", "#4ade80");
+      } else if (s.state === "mine") {
+        s.timer += 0.45;
+        emitSparks(chX - 2, rowY + M.tunH - 20, w.isLab ? "#c084fc" : "#38bdf8", 8);
+      } else {
+        s.x = Math.min(1.0, Math.max(0.0, s.x + (s.state === "walkRight" ? 0.18 : -0.18)));
+      }
+    });
+
+    const suBox = [chX + chW * 0.5 - 32, rowY + M.tunH * 0.5 - 15, 64, 30];
+    drawPillBtn(
+      suBox[0], suBox[1], suBox[2], suBox[3],
+      `Lv.${s.lv}`, `$${fmtNum(s.upgCost)}`,
+      w.cash >= s.upgCost ? "#f59e0b" : "#475569",
+      w.cash >= s.upgCost ? "#b45309" : "#334155",
+      w.cash >= s.upgCost ? "#fde047" : "#64748b"
+    );
+    regWorldHit(...suBox, () => {
+      if (w.cash >= s.upgCost) {
+        w.cash -= s.upgCost;
+        s.lv++;
+        s.upgCost = Math.round(s.upgCost * 1.58);
+        emitSparks(chX + chW * 0.5, rowY + M.tunH * 0.5, "#facc15", 10);
+      }
+    });
+  }
+
+  // World-Space Particles & Floating Readouts
+  sparkPool.each(p => {
+    ctx.fillStyle = p.col;
+    ctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  textPool.each(t => {
+    ctx.fillStyle = t.col;
+    ctx.globalAlpha = Math.max(0, 1 - t.life / t.max);
+    ctx.font = "900 12px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(t.txt, t.x, t.y);
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+
+  // 6. Top-Right Circular ATLAS Globe Badge
+  const ax = W - 46, ay = 34, ar = 23;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+  ctx.fillStyle = "#1d4ed8"; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = "#e2e8f0"; ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = "#4ade80";
+  ctx.beginPath(); ctx.arc(ax - 7, ay - 3, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(ax + 9, ay + 6, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath(); ctx.roundRect(ax - 22, ay + 15, 44, 14, 999); ctx.fill();
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "900 8.5px Inter, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ATLAS", ax, ay + 25);
+  regScreenHit(ax - ar - 4, ay - ar - 4, ar * 2 + 8, ar * 2 + 16, () => openModal("atlasModal"));
+
+  // 7. Bottom-Left Scroll Chevrons + Fixed '🔑 Admin' Button
+  const bx = 16, by = H - 58;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.roundRect(bx, by, 36, 44, 10); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(bx + 12, by + 16); ctx.lineTo(bx + 18, by + 10); ctx.lineTo(bx + 24, by + 16); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx + 12, by + 28); ctx.lineTo(bx + 18, by + 34); ctx.lineTo(bx + 24, by + 28); ctx.stroke();
+  regScreenHit(bx, by, 36, 22, () => { w.scroll = Math.max(0, w.scroll - 120); });
+  regScreenHit(bx, by + 22, 36, 22, () => { w.scroll += 120; });
+
+  const admX = 60, admY = H - 54, admW = 76, admH = 38;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.45)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.roundRect(admX, admY, admW, admH, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#fef08a";
+  ctx.font = "900 11.5px Inter, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("🔑 Admin", admX + admW * 0.5, admY + 23);
+  regScreenHit(admX, admY, admW, admH, () => openModal("adminModal"));
+
+  const activeShaftWages = w.shafts.reduce((acc, s) => acc + (s.unlocked ? Math.max(1, Math.round(s.baseWage * w.rates.shaft)) : 0), 0);
+  const totalWageCycle = activeShaftWages + Math.max(1, Math.round(2 * w.rates.elev)) + Math.max(1, Math.round(2 * w.rates.wh));
+  document.getElementById("hudCash").textContent = `🪙 $${fmtNum(w.cash)}`;
+  document.getElementById("hudCt").textContent = `💎 ${fmtNum(Math.floor(w.vault.ct))} ct`;
+  document.getElementById("hudSpot").textContent = `📈 $${effectiveSpot(w).toFixed(2)}/ct`;
+  document.getElementById("hudWage").textContent = `💸 -$${totalWageCycle}/cy`;
+  document.getElementById("labBtnTxt").textContent = w.isLab ? "⚛️ Lab Sci" : "🔬 4Cs Lab";
+  document.getElementById("labDot").style.display = certCount(w) < 4 ? "inline-block" : "none";
+}
+
+// ============================================================================
+// 8. REGION-SPECIFIC INTERACTIVE POINTER-DRAG LAB INSTRUMENTS
+//    - Australia: 4Cs Gemology Lab (Cut, Color, Clarity, Carat)
+//    - America: Lab-Grown Diamond Science (CVD Plasma, HPHT Press, Type IIa, Annealing)
+// ============================================================================
+let curPillar = "cut";
+const LAB_DRAG = {
+  dragging: null,
+  // Australia 4Cs state
+  ausCutAngle: 33.50,
+  ausScannerX: 0.68,
+  ausLoupe: { x: 0.24, y: 0.48 },
+  ausSpots: [
+    { x: 0.45, y: 0.44, found: false },
+    { x: 0.49, y: 0.56, found: false },
+    { x: 0.56, y: 0.52, found: false }
+  ],
+  ausWeights: [
+    { id: 0, label: "1.00ct", val: 1.00, x: 0.21, y: 0.22, onPan: false },
+    { id: 1, label: "1.00ct", val: 1.00, x: 0.50, y: 0.22, onPan: false },
+    { id: 2, label: "0.50ct", val: 0.50, x: 0.80, y: 0.22, onPan: false }
+  ],
+  // America Lab-Grown Diamond Science state
+  ameCvdTemp: 820,         // Drag microwave emitter to tune 800°C -> 1100°C (2.45 GHz)
+  ameHphtPressure: 32000,  // Drag hydraulic anvil piston to compress 30,000 -> 58,000 atm
+  ameFtirX: 0.72,          // Drag FTIR spectrometer scanner across lattice samples to Type IIa
+  ameCoils: [
+    { id: 0, label: "1400°C", x: 0.21, y: 0.22, docked: false },
+    { id: 1, label: "UV-Laser", x: 0.50, y: 0.22, docked: false },
+    { id: 2, label: "GIA-Lab", x: 0.80, y: 0.22, docked: false }
+  ]
+};
+
+const PILLARS = {
+  australia: [
+    {
+      k: "cut", icon: "💎", l: "Cut",
+      title: "💎 Cut Calibration",
+      d: "Drag the pavilion facet handle to align the angle to 40.75° so light rays bounce cleanly out the crown.",
+      fact: "Gemology Fact: A pavilion angle near 40.75° achieves total internal reflection, returning maximum brilliance through the table."
+    },
+    {
+      k: "color", icon: "🌈", l: "Color",
+      title: "🌈 Color Calibration",
+      d: "Drag the GIA spectrophotometer scanner across the diamond lineup to isolate and lock Colorless Grade D.",
+      fact: "Gemology Fact: The GIA D-to-Z scale grades absence of nitrogen trace color; Grade D diamonds are completely colorless and rarest."
+    },
+    {
+      k: "clarity", icon: "🔍", l: "Clarity",
+      title: "🔍 Clarity Calibration",
+      d: "Drag the 10× jeweler's loupe across the crown to inspect and log all 3 microscopic inclusions.",
+      fact: "Gemology Fact: Standard clarity grading examines internal crystal inclusions and surface blemishes under 10× darkfield magnification."
+    },
+    {
+      k: "carat", icon: "⚖️", l: "Carat",
+      title: "⚖️ Carat Calibration",
+      d: "Drag calibrated brass weights onto the digital milligram pan to match the 2.50 ct target stone.",
+      fact: "Gemology Fact: One metric carat equals exactly 200 milligrams (0.20 grams), divided into 100 points."
+    }
+  ],
+  america: [
+    {
+      k: "cut", icon: "⚛️", l: "CVD Plasma",
+      title: "⚛️ CVD Microwave Plasma Calibration",
+      d: "Drag the microwave emitter handle down to tune the plasma chamber to 1100°C (2.45 GHz) so carbon atoms rain onto the diamond seed.",
+      fact: "Lab Science Fact: Chemical Vapor Deposition (CVD) ionizes methane (CH₄) and hydrogen gas into plasma, growing pure diamond layers atom-by-atom."
+    },
+    {
+      k: "color", icon: "🔥", l: "HPHT Press",
+      title: "🔥 HPHT Belt Anvil Calibration",
+      d: "Drag the tungsten-carbide hydraulic piston down to compress the carbon capsule to 58,000 atm, replicating Earth's deep mantle.",
+      fact: "Lab Science Fact: High-Pressure High-Temperature (HPHT) synthesis dissolves pure graphite in molten metal catalyst at ~58,000 atm and 1,500°C."
+    },
+    {
+      k: "clarity", icon: "🔬", l: "Type IIa",
+      title: "🔬 Type IIa Purity Spectrometer",
+      d: "Drag the FTIR infrared scanner across the crystal lineup to isolate pure nitrogen-free Type IIa diamond (99.99% carbon).",
+      fact: "Lab Science Fact: Fewer than 2% of natural diamonds are Type IIa, whereas most precision CVD lab-grown diamonds achieve pure Type IIa clarity."
+    },
+    {
+      k: "carat", icon: "💠", l: "Annealing",
+      title: "💠 Post-Growth Annealing & Laser Inscription",
+      d: "Drag all 3 calibration modules (1400°C Annealer, UV-Laser Scribe, GIA-Lab Cert) onto the reactor dock to stabilize crystal lattice strain.",
+      fact: "Lab Science Fact: Lab-grown diamonds share the exact isometric crystal lattice (hardness 10 Mohs) as mined stones, verified via microscopic girdle laser inscription."
+    }
+  ]
+};
+
+function renderLabModal() {
+  const w = cw();
+  const list = PILLARS[w.id];
+  document.getElementById("labTitle").textContent = w.isLab ? "⚛️ Lab-Grown Diamond Science" : "🔬 4Cs Gemology Lab";
+  document.getElementById("labBonusBadge").textContent = `+${Math.round(certBonus(w) * 100)}% Sale Bonus`;
+  document.getElementById("labTabs").innerHTML = list.map(p => {
+    const done = w.certs[p.k];
+    return `<button class="tbtn ${curPillar === p.k ? "active" : ""} ${done ? "cert" : ""}" onclick="selectPillar('${p.k}')">${p.icon} ${p.l} ${done ? "✓" : ""}</button>`;
+  }).join("");
+
+  const cur = list.find(p => p.k === curPillar) || list[0];
+  document.getElementById("pTitle").textContent = cur.title;
+  document.getElementById("pDesc").textContent = cur.d;
+  document.getElementById("pFactBox").textContent = cur.fact;
+
+  const done = w.certs[cur.k];
+  const statEl = document.getElementById("pStat");
+  if (done) {
+    statEl.textContent = "✓ CERTIFIED (+15% SALE BONUS)";
+    statEl.style.color = "#4ade80";
+  } else {
+    statEl.textContent = "DRAG INSTRUMENT ABOVE TO CERTIFY";
+    statEl.style.color = "#facc15";
+  }
+}
+
+function selectPillar(k) {
+  curPillar = k;
+  renderLabModal();
+}
+
+function certifyPillar(k) {
+  const w = cw();
+  if (w.certs[k]) return;
+  w.certs[k] = true;
+  LAB_DRAG.dragging = null;
+  emitSparks(window.innerWidth * 0.5, 220, "#4ade80", 20);
+  popText(window.innerWidth * 0.5, 190, "+15% SALE BONUS!", "#4ade80");
+  renderLabModal();
+}
+
+function drawBlueprintGrid(g, W, H) {
+  g.fillStyle = "#080f1e";
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(56, 189, 248, 0.08)";
+  g.lineWidth = 1;
+  const step = 26;
+  for (let x = 0; x < W; x += step) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  }
+  for (let y = 0; y < H; y += step) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+  }
+}
+
+function updateAndDrawLab() {
+  const cv = document.getElementById("labCanvas");
+  if (!cv) return;
+  const { g, W, H } = sizeHiDPICanvas(cv);
+  drawBlueprintGrid(g, W, H);
+
+  const w = cw();
+  const done = w.certs[curPillar];
+  const cx = W * 0.5, cy = H * 0.5;
+
+  if (!w.isLab) {
+    // =========================================================================
+    // AUSTRALIA: 4CS GEMOLOGY LAB DRAG INSTRUMENTS
+    // =========================================================================
+    if (curPillar === "cut") {
+      const ang = done ? 40.75 : LAB_DRAG.ausCutAngle;
+      const locked = done || Math.abs(ang - 40.75) <= 0.45;
+      if (locked && !done) certifyPillar("cut");
+
+      g.fillStyle = "#f8fafc";
+      g.font = "900 13px Inter, sans-serif";
+      g.textAlign = "left";
+      g.fillText(`Pavilion Angle: ${ang.toFixed(2)}° (Target: 40.75°)`, 16, 26);
+
+      const crownY = 56, girdleY = 92;
+      const culetY = girdleY + (ang - 30) * 6.4;
+
+      g.fillStyle = locked ? "rgba(74, 222, 128, 0.14)" : "rgba(56, 189, 248, 0.12)";
+      g.strokeStyle = locked ? "#4ade80" : "#60a5fa";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(cx - 82, crownY);
+      g.lineTo(cx + 82, crownY);
+      g.lineTo(cx + 128, girdleY);
+      g.lineTo(cx, culetY);
+      g.lineTo(cx - 128, girdleY);
+      g.closePath();
+      g.fill(); g.stroke();
+
+      const hitX = cx - 42;
+      const tHit = (hitX - (cx - 128)) / 128;
+      const hitY = girdleY + tHit * (culetY - girdleY);
+
+      g.strokeStyle = locked ? "#4ade80" : "#f87171";
+      g.lineWidth = 2.8;
+      g.beginPath();
+      g.moveTo(hitX, 16);
+      g.lineTo(hitX, hitY);
+      if (locked) {
+        g.lineTo(cx + 42, hitY);
+        g.lineTo(cx + 42, 16);
+      } else {
+        const leakAngle = (ang - 40.75) * 0.14;
+        g.lineTo(hitX + 95, hitY + 75 + leakAngle * 50);
+      }
+      g.stroke();
+
+      g.fillStyle = locked ? "#22c55e" : "#f59e0b";
+      g.beginPath();
+      g.arc(cx, culetY, 10, 0, Math.PI * 2);
+      g.fill();
+    } else if (curPillar === "color") {
+      const grades = [
+        { g: "Grade D", col: "#ffffff" },
+        { g: "Grade E", col: "#fefce8" },
+        { g: "Grade F", col: "#fef9c3" },
+        { g: "Grade G", col: "#fef08a" },
+        { g: "Grade H", col: "#fde047" },
+        { g: "Grade I", col: "#facc15" },
+        { g: "Grade J", col: "#eab308" }
+      ];
+      const startX = W * 0.14, spanX = W * 0.72;
+      grades.forEach((item, idx) => {
+        const gx = startX + (idx / (grades.length - 1)) * spanX;
+        const gy = cy + 6;
+        g.fillStyle = item.col;
+        g.beginPath();
+        g.moveTo(gx, gy - 24);
+        g.lineTo(gx + 22, gy);
+        g.lineTo(gx, gy + 24);
+        g.lineTo(gx - 22, gy);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = "#cbd5e1";
+        g.font = "800 11px Inter, sans-serif";
+        g.textAlign = "center";
+        g.fillText(item.g, gx, gy + 44);
+      });
+
+      const scanX = (done ? 0.14 : LAB_DRAG.ausScannerX) * W;
+      const locked = done || Math.abs(scanX - startX) <= 22;
+      if (locked && !done) certifyPillar("color");
+
+      g.fillStyle = locked ? "#4ade80" : "#60a5fa";
+      g.font = "900 11px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText(locked ? "GRADE D LOCKED" : "DRAG SCANNER TO D", scanX, cy - 42);
+
+      g.strokeStyle = locked ? "#4ade80" : "#60a5fa";
+      g.lineWidth = 2.6;
+      g.strokeRect(scanX - 30, cy - 32, 60, 76);
+    } else if (curPillar === "clarity") {
+      const rCrown = 72;
+      g.fillStyle = "rgba(56, 189, 248, 0.08)";
+      g.strokeStyle = done ? "#4ade80" : "#60a5fa";
+      g.lineWidth = 2.4;
+      g.beginPath(); g.arc(cx, cy, rCrown, 0, Math.PI * 2); g.fill(); g.stroke();
+
+      const lx = LAB_DRAG.ausLoupe.x * W;
+      const ly = LAB_DRAG.ausLoupe.y * H;
+
+      LAB_DRAG.ausSpots.forEach(sp => {
+        const sx = sp.x * W, sy = sp.y * H;
+        if (!sp.found && Math.hypot(lx - sx, ly - sy) <= 32) {
+          sp.found = true;
+        }
+        g.fillStyle = sp.found ? "#4ade80" : "#995353";
+        g.beginPath(); g.arc(sx, sy, 4.5, 0, Math.PI * 2); g.fill();
+        if (sp.found) {
+          g.strokeStyle = "#4ade80";
+          g.lineWidth = 1.4;
+          g.beginPath(); g.arc(sx, sy, 9, 0, Math.PI * 2); g.stroke();
+        }
+      });
+
+      if (!done && LAB_DRAG.ausSpots.every(s => s.found)) certifyPillar("clarity");
+
+      g.fillStyle = done ? "#4ade80" : "#facc15";
+      g.font = "900 10.5px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText("10× LOUPE", lx, ly - 32);
+
+      g.strokeStyle = done ? "#4ade80" : "#facc15";
+      g.lineWidth = 3.2;
+      g.beginPath(); g.arc(lx, ly, 26, 0, Math.PI * 2); g.stroke();
+    } else if (curPillar === "carat") {
+      const panW = 190, panH = 54;
+      const panX = cx - panW * 0.5, panY = H - 82;
+
+      let totalCt = 0;
+      LAB_DRAG.ausWeights.forEach(wt => {
+        if (wt.onPan || done) totalCt += wt.val;
+      });
+      if (!done && totalCt >= 2.49) certifyPillar("carat");
+
+      g.fillStyle = "#162033";
+      g.strokeStyle = done ? "#4ade80" : "#60a5fa";
+      g.lineWidth = 2.4;
+      g.beginPath(); g.roundRect(panX, panY, panW, panH, 12); g.fill(); g.stroke();
+
+      g.fillStyle = done ? "#4ade80" : "#f8fafc";
+      g.font = "900 18px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText(`${totalCt.toFixed(2)} / 2.50 ct`, cx, panY + 33);
+
+      LAB_DRAG.ausWeights.forEach(wt => {
+        const wx = wt.x * W, wy = wt.y * H;
+        g.fillStyle = wt.onPan || done ? "#22c55e" : "#f59e0b";
+        g.beginPath(); g.roundRect(wx - 28, wy - 16, 56, 32, 8); g.fill();
+        g.fillStyle = "#0f172a";
+        g.font = "900 11.5px Inter, sans-serif";
+        g.textAlign = "center";
+        g.fillText(wt.label, wx, wy + 4);
+      });
+    }
+  } else {
+    // =========================================================================
+    // AMERICA: LAB-GROWN DIAMOND SCIENCE DRAG INSTRUMENTS
+    // =========================================================================
+    if (curPillar === "cut") {
+      // 1. CVD Microwave Plasma Chamber (Drag Emitter down to reach 1100°C / 2.45 GHz)
+      const temp = done ? 1100 : LAB_DRAG.ameCvdTemp;
+      const locked = done || Math.abs(temp - 1100) <= 18;
+      if (locked && !done) certifyPillar("cut");
+
+      g.fillStyle = "#f8fafc";
+      g.font = "900 13px Inter, sans-serif";
+      g.textAlign = "left";
+      g.fillText(`CVD Plasma Temp: ${Math.round(temp)}°C (Target: 1100°C @ 2.45 GHz)`, 16, 26);
+
+      // Vacuum Quartz Bell Jar
+      g.fillStyle = "rgba(56, 189, 248, 0.08)";
+      g.strokeStyle = locked ? "#4ade80" : "#38bdf8";
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.roundRect(cx - 110, 44, 220, H - 66, [90, 90, 12, 12]);
+      g.fill(); g.stroke();
+
+      // Seed Diamond Wafer on Bottom Pedestal
+      const pedY = H - 36;
+      g.fillStyle = "#334155";
+      g.fillRect(cx - 75, pedY, 150, 12);
+      g.fillStyle = locked ? "#4ade80" : "#38bdf8";
+      g.fillRect(cx - 48, pedY - 8, 96, 8);
+
+      // Draggable Microwave Plasma Emitter Handle
+      const emitY = 66 + ((temp - 800) / 360) * (pedY - 94);
+      const pRadius = 24 + ((temp - 800) / 360) * 32;
+      const pGrad = g.createRadialGradient(cx, emitY + 18, 4, cx, emitY + 18, pRadius);
+      pGrad.addColorStop(0, locked ? "rgba(74, 222, 128, 0.85)" : "rgba(192, 132, 252, 0.85)");
+      pGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      g.fillStyle = pGrad;
+      g.beginPath(); g.arc(cx, emitY + 18, pRadius, 0, Math.PI * 2); g.fill();
+
+      g.fillStyle = locked ? "#22c55e" : "#f59e0b";
+      g.beginPath(); g.roundRect(cx - 34, emitY - 10, 68, 20, 999); g.fill();
+      g.fillStyle = "#0f172a";
+      g.font = "900 10.5px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText("2.45 GHz", cx, emitY + 4);
+    } else if (curPillar === "color") {
+      // 2. HPHT Tungsten-Carbide Anvil Press (Drag Piston down to reach 58,000 atm)
+      const press = done ? 58000 : LAB_DRAG.ameHphtPressure;
+      const locked = done || Math.abs(press - 58000) <= 1400;
+      if (locked && !done) certifyPillar("color");
+
+      g.fillStyle = "#f8fafc";
+      g.font = "900 13px Inter, sans-serif";
+      g.textAlign = "left";
+      g.fillText(`HPHT Anvil Pressure: ${Math.round(press).toLocaleString()} atm (Target: 58,000 atm)`, 16, 26);
+
+      // Lower Fixed Anvil + Carbon Growth Capsule
+      const baseY = H - 34;
+      g.fillStyle = "#334155";
+      g.beginPath();
+      g.moveTo(cx - 95, baseY); g.lineTo(cx - 55, baseY - 38); g.lineTo(cx + 55, baseY - 38); g.lineTo(cx + 95, baseY);
+      g.closePath(); g.fill();
+
+      // Carbon Growth Cell
+      g.fillStyle = locked ? "#4ade80" : "#f97316";
+      g.beginPath(); g.roundRect(cx - 34, baseY - 58, 68, 20, 6); g.fill();
+
+      // Draggable Upper Hydraulic Anvil Piston
+      const pistonY = 50 + ((press - 30000) / 32000) * (baseY - 122);
+      g.fillStyle = "#475569";
+      g.fillRect(cx - 24, 36, 48, pistonY - 36);
+      g.fillStyle = locked ? "#22c55e" : "#f59e0b";
+      g.beginPath();
+      g.moveTo(cx - 85, pistonY); g.lineTo(cx + 85, pistonY); g.lineTo(cx + 52, pistonY + 34); g.lineTo(cx - 52, pistonY + 34);
+      g.closePath(); g.fill();
+
+      g.fillStyle = "#0f172a";
+      g.font = "900 10.5px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText("DRAG ANVIL", cx, pistonY + 21);
+    } else if (curPillar === "clarity") {
+      // 3. Type IIa FTIR Purity Spectrometer (Drag FTIR Scanner across 5 lattice samples to Type IIa)
+      const samples = [
+        { g: "Type IIa", sub: "99.99% Pure", col: "#ffffff" },
+        { g: "Type IaA", sub: "N-Pairs", col: "#fef9c3" },
+        { g: "Type IaB", sub: "N-Clusters", col: "#fef08a" },
+        { g: "Type Ib", sub: "Canary N", col: "#facc15" },
+        { g: "Type IIb", sub: "Boron Blue", col: "#7dd3fc" }
+      ];
+      const startX = W * 0.16, spanX = W * 0.68;
+      samples.forEach((item, idx) => {
+        const gx = startX + (idx / (samples.length - 1)) * spanX;
+        const gy = cy + 4;
+        g.fillStyle = item.col;
+        g.beginPath();
+        g.moveTo(gx, gy - 22); g.lineTo(gx + 22, gy); g.lineTo(gx, gy + 22); g.lineTo(gx - 22, gy);
+        g.closePath(); g.fill();
+
+        g.fillStyle = "#f8fafc";
+        g.font = "800 11px Inter, sans-serif";
+        g.textAlign = "center";
+        g.fillText(item.g, gx, gy + 40);
+        g.fillStyle = "#94a3b8";
+        g.font = "700 9.5px Inter, sans-serif";
+        g.fillText(item.sub, gx, gy + 53);
+      });
+
+      const scanX = (done ? 0.16 : LAB_DRAG.ameFtirX) * W;
+      const locked = done || Math.abs(scanX - startX) <= 24;
+      if (locked && !done) certifyPillar("clarity");
+
+      g.fillStyle = locked ? "#4ade80" : "#c084fc";
+      g.font = "900 11px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText(locked ? "TYPE IIa PURITY LOCKED" : "DRAG FTIR SCANNER TO TYPE IIa", scanX, cy - 42);
+
+      g.strokeStyle = locked ? "#4ade80" : "#c084fc";
+      g.lineWidth = 2.6;
+      g.strokeRect(scanX - 34, cy - 32, 68, 92);
+    } else if (curPillar === "carat") {
+      // 4. Post-Growth Annealing & Laser Inscription Dock (Drag 3 modules onto dock)
+      const dockW = 210, dockH = 54;
+      const dockX = cx - dockW * 0.5, dockY = H - 82;
+
+      let dockedCount = 0;
+      LAB_DRAG.ameCoils.forEach(c => { if (c.docked || done) dockedCount++; });
+      if (!done && dockedCount >= 3) certifyPillar("carat");
+
+      g.fillStyle = "#162033";
+      g.strokeStyle = done ? "#4ade80" : "#c084fc";
+      g.lineWidth = 2.4;
+      g.beginPath(); g.roundRect(dockX, dockY, dockW, dockH, 12); g.fill(); g.stroke();
+
+      g.fillStyle = done ? "#4ade80" : "#f8fafc";
+      g.font = "900 16px Inter, sans-serif";
+      g.textAlign = "center";
+      g.fillText(`Modules Synced: ${dockedCount} / 3`, cx, dockY + 33);
+
+      LAB_DRAG.ameCoils.forEach(c => {
+        const wx = c.x * W, wy = c.y * H;
+        g.fillStyle = c.docked || done ? "#22c55e" : "#38bdf8";
+        g.beginPath(); g.roundRect(wx - 34, wy - 16, 68, 32, 8); g.fill();
+        g.fillStyle = "#0f172a";
+        g.font = "900 11px Inter, sans-serif";
+        g.textAlign = "center";
+        g.fillText(c.label, wx, wy + 4);
+      });
+    }
+  }
+}
+
+// Pointer Drag Handlers for Both Australia 4Cs & America Lab-Grown Science
+const labCv = document.getElementById("labCanvas");
+labCv.addEventListener("pointerdown", e => {
+  const w = cw();
+  if (w.certs[curPillar]) return;
+  const r = labCv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  const W = r.width, H = r.height;
+
+  if (!w.isLab) {
+    if (curPillar === "cut") LAB_DRAG.dragging = "ausCut";
+    else if (curPillar === "color") LAB_DRAG.dragging = "ausColor";
+    else if (curPillar === "clarity") LAB_DRAG.dragging = "ausClarity";
+    else if (curPillar === "carat") {
+      for (const wt of LAB_DRAG.ausWeights) {
+        if (!wt.onPan && Math.hypot(px - wt.x * W, py - wt.y * H) <= 34) {
+          LAB_DRAG.dragging = wt;
+          break;
+        }
+      }
+    }
+  } else {
+    if (curPillar === "cut") LAB_DRAG.dragging = "ameCvd";
+    else if (curPillar === "color") LAB_DRAG.dragging = "ameHpht";
+    else if (curPillar === "clarity") LAB_DRAG.dragging = "ameFtir";
+    else if (curPillar === "carat") {
+      for (const c of LAB_DRAG.ameCoils) {
+        if (!c.docked && Math.hypot(px - c.x * W, py - c.y * H) <= 38) {
+          LAB_DRAG.dragging = c;
+          break;
+        }
+      }
+    }
+  }
+  labCv.setPointerCapture(e.pointerId);
+});
+
+labCv.addEventListener("pointermove", e => {
+  if (!LAB_DRAG.dragging) return;
+  const r = labCv.getBoundingClientRect();
+  const px = Math.max(20, Math.min(r.width - 20, e.clientX - r.left));
+  const py = Math.max(20, Math.min(r.height - 20, e.clientY - r.top));
+  const W = r.width, H = r.height;
+
+  if (LAB_DRAG.dragging === "ausCut") {
+    LAB_DRAG.ausCutAngle = Math.max(32.0, Math.min(46.0, 30 + (py - 92) / 6.4));
+  } else if (LAB_DRAG.dragging === "ausColor") {
+    LAB_DRAG.ausScannerX = Math.max(0.12, Math.min(0.88, px / W));
+  } else if (LAB_DRAG.dragging === "ausClarity") {
+    LAB_DRAG.ausLoupe.x = px / W;
+    LAB_DRAG.ausLoupe.y = py / H;
+  } else if (LAB_DRAG.dragging === "ameCvd") {
+    const pedY = H - 36;
+    const norm = Math.max(0, Math.min(1, (py - 66) / (pedY - 94)));
+    LAB_DRAG.ameCvdTemp = 800 + norm * 360;
+  } else if (LAB_DRAG.dragging === "ameHpht") {
+    const baseY = H - 34;
+    const norm = Math.max(0, Math.min(1, (py - 50) / (baseY - 122)));
+    LAB_DRAG.ameHphtPressure = 30000 + norm * 32000;
+  } else if (LAB_DRAG.dragging === "ameFtir") {
+    LAB_DRAG.ameFtirX = Math.max(0.14, Math.min(0.86, px / W));
+  } else if (typeof LAB_DRAG.dragging === "object") {
+    LAB_DRAG.dragging.x = px / W;
+    LAB_DRAG.dragging.y = py / H;
+    if (Math.abs(px - W * 0.5) <= 95 && py >= H - 96) {
+      if ("onPan" in LAB_DRAG.dragging) LAB_DRAG.dragging.onPan = true;
+      if ("docked" in LAB_DRAG.dragging) LAB_DRAG.dragging.docked = true;
+      LAB_DRAG.dragging = null;
+    }
+  }
+});
+
+labCv.addEventListener("pointerup", () => { LAB_DRAG.dragging = null; });
+labCv.addEventListener("pointercancel", () => { LAB_DRAG.dragging = null; });
+
+// ============================================================================
+// 9. MODALS RENDERERS (PAYROLL, EXACT SPOT MARKET, ATLAS UNLOCK CARD, ADMIN)
+// ============================================================================
+function renderPayrollModal() {
+  const w = cw();
+  const roles = [
+    { k: "shaft", name: w.isLab ? "⚛️ Lab Technicians" : "⛏️ Shaft Miners", base: w.isLab ? "$3–$6 / cycle" : "$2–$4 / cycle" },
+    { k: "elev", name: w.isLab ? "🛗 Plasma Hoist Operator" : "🛗 Elevator Operator", base: "$2 / cycle" },
+    { k: "wh", name: w.isLab ? "🛸 Mag-Lev Transporter" : "🛒 Minecart Transporter", base: "$2 / cycle" }
+  ];
+  document.getElementById("payrollBody").innerHTML = roles.map(r => {
+    const pct = Math.round(w.rates[r.k] * 100);
+    const mood = pct < 85 ? "Low Morale (Slower)" : (pct > 135 ? "High Morale (Turbo!)" : "Balanced (100% Profit)");
+    const col = pct < 85 ? "#38bdf8" : (pct > 135 ? "#facc15" : "#4ade80");
+    return `
+      <div style="display:flex;flex-direction:column;gap:5px;padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.14)">
+        <div class="row-sp"><span>${r.name} <span style="color:#94a3b8;font-weight:600">(${r.base})</span></span><span style="color:${col}">${pct}% — ${mood}</span></div>
+        <input type="range" min="25" max="300" step="5" value="${pct}" oninput="setWageRate('${r.k}', this.value)" />
+      </div>`;
+  }).join("");
+}
+
+function setWageRate(role, val) {
+  cw().rates[role] = Number(val) / 100;
+  renderPayrollModal();
+}
+
+function renderTradeModal() {
+  const w = cw();
+  const sp = effectiveSpot(w);
+  const wagePerCt = getEstWagePerCt(w);
+  const totalUnit = Math.max(0.01, sp + wagePerCt);
+  const marginPct = Math.max(12, Math.min(92, Math.round((sp / totalUnit) * 100)));
+
+  const mktMarginTxt = document.getElementById("mktMarginTxt");
+  const mktNetPnl = document.getElementById("mktNetPnl");
+  const mktMarginBar = document.getElementById("mktMarginBar");
+  const mktVaultCt = document.getElementById("mktVaultCt");
+
+  if (mktMarginTxt) mktMarginTxt.textContent = `Spot: $${sp.toFixed(2)}/ct (Est. Wage Cost: $${wagePerCt.toFixed(2)}/ct)`;
+  if (mktNetPnl) {
+    const pnlSign = ST.netPnl >= 0 ? "+" : "-";
+    mktNetPnl.textContent = `Net P&L: ${pnlSign}$${Math.abs(Math.round(ST.netPnl)).toLocaleString()}`;
+    mktNetPnl.style.color = ST.netPnl >= 0 ? "#4ade80" : "#f87171";
+  }
+  if (mktMarginBar) mktMarginBar.style.width = `${marginPct}%`;
+  if (mktVaultCt) mktVaultCt.textContent = `${fmtNum(Math.floor(w.vault.ct))} ct`;
+
+  const sc = document.getElementById("sparkCanvas");
+  if (sc) {
+    const { g, W, H } = sizeHiDPICanvas(sc);
+    g.clearRect(0, 0, W, H);
+    const h = ST.mkt.hist;
+    const min = Math.min(...h) * 0.94, max = Math.max(...h) * 1.04;
+    g.strokeStyle = "#4ade80";
+    g.lineWidth = 3.2;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    h.forEach((v, i) => {
+      const x = 14 + (i / (h.length - 1)) * (W - 28);
+      const y = H - 14 - ((v - min) / (max - min)) * (H - 28);
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    });
+    g.stroke();
+  }
+
+  const offersList = document.getElementById("offersList");
+  if (!offersList) return;
+  offersList.innerHTML = ST.mkt.offers.map((o, i) => {
+    const canSell = w.vault.ct >= o.qty;
+    const gross = Math.round(o.qty * o.price);
+    const fee = o.fee !== undefined ? o.fee : Math.max(1, Math.round(gross * (o.feeRate || 0.06)));
+    const payout = gross - fee;
+    const feePct = Math.round((o.feeRate || 0.06) * 100);
+    const netVsWages = payout - Math.round(o.qty * wagePerCt);
+    const netSign = netVsWages >= 0 ? "+" : "-";
+    const spreadLabel = `${o.pct >= 0 ? "+" : ""}${o.pct}% vs Spot (${o.good ? "PROFIT" : "LOSS TRAP"})`;
+    return `
+      <div class="offer ${o.good ? "good" : "bad"}">
+        <div class="row-sp"><span style="font-size:13px;font-weight:900">${o.buyer}</span><span class="obadge ${o.good ? "good" : "bad"}">${spreadLabel}</span></div>
+        <div style="font-size:11.5px;color:#94a3b8">${o.tag} • Clearing Fee: -$${fee.toLocaleString()} (${feePct}%)</div>
+        <div class="row-sp" style="margin-top:4px"><span>Order: <b style="color:#38bdf8">${o.qty} ct</b> @ <b style="color:#facc15">$${o.price.toFixed(2)}/ct</b></span><span>Net vs Wages: <b style="color:${netVsWages >= 0 ? "#4ade80" : "#f87171"}">${netSign}$${Math.abs(netVsWages).toLocaleString()}</b></span></div>
+        <button class="abtn ${o.good ? "good" : "bad"}" ${canSell ? "" : "disabled"} onclick="acceptOffer(${i})">
+          ${canSell ? `Accept Contract: Sell ${o.qty} ct for $${payout.toLocaleString()} (after -$${fee} fee)` : `Need ${o.qty} ct in Vault`}
+        </button>
+      </div>`;
+  }).join("");
+}
+
+function renderAtlasCards() {
+  const aus = ST.worlds.australia;
+  const ame = ST.worlds.america;
+  const certs = certCount(aus);
+  const canUnlockAme = aus.cash >= 10000 && aus.vault.ct >= 1000 && certs >= 4;
+
+  const cashPct = Math.min(100, (aus.cash / 10000) * 100);
+  const ctPct = Math.min(100, (aus.vault.ct / 1000) * 100);
+  const certPct = Math.min(100, (certs / 4) * 100);
+
+  document.getElementById("atlasReqCard").innerHTML = `
+    <div class="box" style="gap:10px">
+      <div class="row-sp">
+        <span style="color:#60a5fa;font-size:14px;font-weight:900">⚛️ American Lab Unlock Requirements</span>
+        <span style="font-size:12px;font-weight:900;color:${ame.unlocked ? "#4ade80" : "#facc15"}">${ame.unlocked ? "UNLOCKED" : "LOCKED"}</span>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div class="row-sp" style="font-size:12.5px">
+          <span>Australia Cash</span>
+          <span>$${fmtNum(aus.cash)} / $10.0K</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${cashPct}%"></div></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div class="row-sp" style="font-size:12.5px">
+          <span>Australia Vault Carats</span>
+          <span>${fmtNum(Math.floor(aus.vault.ct))} / 1.00K ct</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${ctPct}%"></div></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div class="row-sp" style="font-size:12.5px">
+          <span>4Cs Interactive Diagrams Certified</span>
+          <span>${certs} / 4</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${certPct}%"></div></div>
+      </div>
+
+      <div class="row-sp" style="margin-top:2px;flex-wrap:wrap">
+        <span style="font-size:11.5px;color:#94a3b8">Click a glowing pin on the globe above to travel between unlocked worlds.</span>
+        <div style="display:flex;gap:8px">
+          ${ST.wid === "america" ? `<button class="tbtn active" onclick="switchWorld('australia')">Travel to Australia</button>` : ""}
+          ${ame.unlocked
+            ? (ST.wid === "australia" ? `<button class="tbtn active" onclick="switchWorld('america')">Travel to America</button>` : "")
+            : `<button class="abtn good" style="width:auto;padding:7px 14px" ${canUnlockAme ? "" : "disabled"} onclick="unlockAmerica()">Launch American Lab ($10K + 1,000 ct)</button>`
+          }
+        </div>
+      </div>
+    </div>`;
+}
+
+function switchWorld(id) {
+  ST.wid = id;
+  curPillar = "cut";
+  refreshOffers();
+  closeModals();
+}
+
+function unlockAmerica() {
+  const aus = ST.worlds.australia;
+  if (aus.cash >= 10000 && aus.vault.ct >= 1000 && certCount(aus) >= 4) {
+    aus.cash -= 10000;
+    aus.vault.ct -= 1000;
+    ST.worlds.america.unlocked = true;
+    switchWorld("america");
+  }
+}
+
+// ============================================================================
+// 10. ADMIN PANEL (PASSWORD: 6767, CASH & CARATS 1 - 1,000,000)
+// ============================================================================
+function renderAdminModal() {
+  const w = cw();
+  document.getElementById("adminWorldLbl").textContent = w.name;
+  document.getElementById("adminLockBox").style.display = ST.adminUnlocked ? "none" : "flex";
+  document.getElementById("adminControlsBox").style.display = ST.adminUnlocked ? "flex" : "none";
+  if (ST.adminUnlocked) {
+    const cVal = Math.max(1, Math.min(1000000, Math.round(w.cash)));
+    const ctVal = Math.max(1, Math.min(1000000, Math.round(w.vault.ct)));
+    document.getElementById("admCashNum").value = cVal;
+    document.getElementById("admCashRng").value = cVal;
+    document.getElementById("admCtNum").value = ctVal;
+    document.getElementById("admCtRng").value = ctVal;
+  } else {
+    document.getElementById("adminPassInput").value = "";
+    document.getElementById("adminErr").style.display = "none";
+  }
+}
+
+function unlockAdmin() {
+  const val = document.getElementById("adminPassInput").value.trim();
+  if (val === "6767") {
+    ST.adminUnlocked = true;
+    renderAdminModal();
+  } else {
+    document.getElementById("adminErr").style.display = "block";
+  }
+}
+
+function syncAdmin(field, raw) {
+  const clamped = Math.max(1, Math.min(1000000, Math.round(Number(raw) || 1)));
+  const w = cw();
+  if (field === "cash") {
+    w.cash = clamped;
+    document.getElementById("admCashNum").value = clamped;
+    document.getElementById("admCashRng").value = clamped;
+  } else {
+    w.vault.ct = clamped;
+    document.getElementById("admCtNum").value = clamped;
+    document.getElementById("admCtRng").value = clamped;
+  }
+}
+
+// ============================================================================
+// 11. MODAL CONTROLLER, INPUT EVENTS & MAIN REQUESTANIMATIONFRAME LOOP
+// ============================================================================
+function openModal(id) {
+  closeModals();
+  document.getElementById(id).classList.add("open");
+  if (id === "payrollModal") renderPayrollModal();
+  if (id === "labModal") { renderLabModal(); updateAndDrawLab(); }
+  if (id === "tradeModal") { if (!ST.mkt.offers.length) refreshOffers(); else renderTradeModal(); }
+  if (id === "atlasModal") { renderAtlasCards(); renderAtlasCanvas(); }
+  if (id === "adminModal") renderAdminModal();
+}
+
+function closeModals() {
+  document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("open"));
+}
+
+canvas.addEventListener("click", e => {
+  const r = canvas.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  for (let i = hitBoxes.length - 1; i >= 0; i--) {
+    const b = hitBoxes[i];
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      b.fn();
+      break;
+    }
+  }
+});
+
+window.addEventListener("wheel", e => {
+  if (document.querySelector(".modal-bg.open")) return;
+  cw().scroll += e.deltaY * 0.65;
+}, { passive: true });
+
+function fmtNum(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
+  return Math.floor(n).toLocaleString();
+}
+
+refreshOffers();
+let lastTime = performance.now();
+function gameLoop(now) {
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+  ST.t += dt;
+
+  ST.mkt.tm += dt;
+  ST.mkt.refreshCd -= dt;
+  if (ST.mkt.refreshCd <= 0) {
+    refreshOffers();
+  }
+  const refBtn = document.getElementById("refreshOffersBtn");
+  if (refBtn) refBtn.textContent = `↻ New Offers (${Math.ceil(ST.mkt.refreshCd)}s)`;
+
+  if (ST.mkt.tm >= 4.5) {
+    ST.mkt.tm = 0;
+    const drift = (Math.random() - 0.48) * 0.14;
+    ST.mkt.spot = Number(Math.max(1.50, Math.min(3.60, ST.mkt.spot + drift)).toFixed(2));
+    ST.mkt.hist.push(ST.mkt.spot);
+    if (ST.mkt.hist.length > 14) ST.mkt.hist.shift();
+  }
+
+  updateWorld(ST.worlds.australia, dt);
+  updateWorld(ST.worlds.america, dt);
+
+  sparkPool.each(p => {
+    p.life += dt;
+    if (p.life >= p.max) p.active = false;
+    else { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
+  });
+  textPool.each(t => {
+    t.life += dt;
+    if (t.life >= t.max) t.active = false;
+    else { t.y += t.vy * dt; }
+  });
+
+  render();
+  if (document.getElementById("atlasModal").classList.contains("open")) {
+    renderAtlasCanvas();
+  }
+  if (document.getElementById("labModal").classList.contains("open")) {
+    updateAndDrawLab();
+  }
+  requestAnimationFrame(gameLoop);
+}
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
